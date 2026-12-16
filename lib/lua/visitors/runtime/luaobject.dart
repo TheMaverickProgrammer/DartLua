@@ -126,7 +126,7 @@ class LuaFuncBuilder {
           staticTypeInfo: type ?? StaticType.any,
         ));
 
-  LuaFuncBuilder self({StaticType? type}) =>
+  LuaFuncBuilder self([StaticType? type]) =>
       this..args.add(DeclArg(Token.synthesized('self', type: TokenType.kSelf), staticTypeInfo: type));
 
   LuaFuncBuilder varargs() =>

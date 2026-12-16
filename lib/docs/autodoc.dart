@@ -174,7 +174,7 @@ class LuaAutoDoc {
 
       /// Visit and inspect the lua object for doc configurations.
       /// The return string will decorated html.
-      _body += luaObj2Html(key, value, withStaticTypeInfo: showStaticTypeInfo);
+      _body += luaObj2Html(key, value, showTypes: showStaticTypeInfo);
 
       final String k = value.doc?.category ?? 'Other';
       if (!_indexHtml.containsKey(k)) {
@@ -253,7 +253,7 @@ class LuaAutoDoc {
   /// new anchor tag. After visiting, [popPath] is called to restore
   /// the previous depth information. The end result is a [String]
   /// of decorated html for the autodoc.
-  String luaObj2Html(String title, LuaObject luaObj, {LuaObject? parent, bool withStaticTypeInfo = false}) {
+  String luaObj2Html(String title, LuaObject luaObj, {LuaObject? parent, bool showTypes = false}) {
     if (_visited.containsKey(luaObj) || (luaObj.doc?.noHtml ?? true)) {
       // TODO: Better cycle detection.
       return '';
@@ -267,24 +267,22 @@ class LuaAutoDoc {
       final String s => ' <$s> ',
       _ => '',
     };
-    final String typeInfo = switch(withStaticTypeInfo) {
-      false => '',
-      true => luaObj.staticTypeInfo.fqn
-    };
+
     if (luaObj.skipSemanitcs || (luaObj.isTable && luaObj.isNotFunc)) {
       final String anchor = pushPath(title);
       header += '<a id="$anchor"></a>';
       header +=
           '''
           <h3 class="lua-table">
-          <a href="#$anchor">$title</a>: <b>table$attr$typeInfo</b>
+          <a href="#$anchor">$title</a>: <b>table$attr</b>
           </h3>
           ''';
 
       content += '<ul>';
       for (var MapEntry(:key, :value) in luaObj.fields?.entries ?? {}) {
         final String valueStr = switch (value) {
-          final LuaObject obj => luaObj2Html(key, obj.deref(), parent: luaObj, withStaticTypeInfo: withStaticTypeInfo,),
+          final LuaObject obj => 
+            luaObj2Html(key, obj.deref(), parent: luaObj, showTypes: showTypes,),
           _ => '',
         };
         content += valueStr;
@@ -298,16 +296,25 @@ class LuaAutoDoc {
         header += '<span>';
         header += '<a id="$anchor"></a>';
 
-        final String typeInfo = switch(withStaticTypeInfo) {
-          false => '',
-          true => ': ${def.returnType}',
-        };
+        final String returnTypeInfo;
+        if(showTypes) {
+          final t = def.returnType.fqn;
+          final a = _anchors[t];
+
+          if(a == null) {
+            returnTypeInfo = ': $t';
+          } else {
+            returnTypeInfo = ': <a href="$a">$t</a>';
+          }
+        } else {
+          returnTypeInfo = '';
+        }
 
         header +=
             '''
             <h3 class="lua-func">
               <a href="#$anchor">${def.id}</a>
-              ${def.argsHtml(withStaticTypeInfo: withStaticTypeInfo)}$typeInfo
+              ${def.argsHtml(withType: showTypes)}$returnTypeInfo
             </h3>
             ''';
         header += '</span>';
@@ -321,6 +328,17 @@ class LuaAutoDoc {
         null => '',
         _ => '.',
       };
+
+      final String typeInfo;
+
+      if(!showTypes) {
+        typeInfo = '';
+      } else {
+        final t = luaObj.staticTypeInfo.fqn;
+        final a = _anchors[t];
+
+        typeInfo = '<a href="$a">$t</a>';
+      }
 
       final Object? value = luaObj.value;
       header +=

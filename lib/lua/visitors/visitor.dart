@@ -328,15 +328,15 @@ class FuncExpr extends MathExpr {
 
   /// Convenience method to generate html stubs
   /// when generating documentation.
-  /// [withStaticTypeInfo] is false by default.
+  /// [withType] is false by default.
   /// If set to true, every parameter in the function parameter list
   /// will contain static type information to the right of them in the
   /// following form: `a: T`
-  String argsHtml({bool withStaticTypeInfo = false}) {
+  String argsHtml({bool withType = false}) {
     String html = '';
     int brackets = 0;
     for (final DeclArg arg in args) {
-      final String lexeme = switch(withStaticTypeInfo) {
+      final String lexeme = switch(withType) {
         true => arg.fqn,
         false => arg.lexeme,
       };
