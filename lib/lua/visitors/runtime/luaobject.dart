@@ -13,6 +13,64 @@ typedef LuaFieldsMap = Map<Object, LuaObject?>;
 /// All of the others are the expected user-facing lua types.
 enum LuaType { unresolved, nil, table, ref, func, value, thread }
 
+/// Strict types for static analyzers and autodoc.
+/// For example, a [luaObject.value] may be a [LuaType.value]
+/// but we can know the declared type should be [StaticType.fqn]
+/// and flag it as such during static analysis.
+///
+/// Paramters and return values can be specified in [FuncExpr]
+/// and will appear in the autodoc output.
+/// 
+/// The [id] of the type can contain special symbols, for example
+/// it's commong for lua types to be defined in different namespaces
+/// e.g. `graphics.Rectangle`. For meta-typee information [args]
+/// is provided. The Fully Qualified Name [fqn] will be represented
+/// like so: `id<T, U, V>` where `T`, `U`, and `V` are types.
+/// This can fully represent a union, map, or other generics.
+final class StaticType {
+  final String id;
+  final List<String> args;
+
+  const StaticType(this.id, [this.args = const []]);
+
+  @override
+  bool operator ==(Object other) {
+    if(other is! StaticType || other.id != id) return false;
+
+    final int len = args.length;
+    if(other.args.length != len) return false;
+    for(int i = 0; i < len; i++) {
+      if(other.args[i] != args[i]) return false;
+    }
+
+    return true;
+  }
+
+  @override
+  int get hashCode => Object.hash(id, Object.hashAll(args));
+
+  @override
+  String toString() {
+    if(args.isEmpty) {
+      return id;
+    }
+
+    return '$id<${args.join(',')}>';
+  }
+
+  String get fqn => toString();
+
+  static const StaticType unit = StaticType('void');
+  static const StaticType thread = StaticType('thread');
+  static const StaticType table = StaticType('table');
+  static const StaticType any = StaticType('any');
+  static const StaticType nil = StaticType('nil');
+  static const StaticType string = StaticType('string');
+  static const StaticType integer = StaticType('int');
+  static const StaticType float = StaticType('float');
+  static const StaticType boolean = StaticType('bool');
+}
+
 /// Coroutine status values.
 enum LuaThreadStatus { suspended, running, dead }
 
@@ -158,7 +216,7 @@ class LuaObject {
   /// If this lua object is a function, it will have [FuncExpr]
   /// node with information about its arguments.
   FuncExpr? funcDef;
-
+  
   /// If this lua object is a function, it will have [Scope]
   /// to evaluate closures correctly.
   Scope? scope;
@@ -339,6 +397,22 @@ class LuaObject {
       final bool _ => 'boolean',
       final String _ => 'string',
       final Object _ => 'userdata',
+    };
+  }
+
+  /// Returns the lua equivalent static type
+  /// information.
+  StaticType get staticTypeInfo {
+    if (isTable) return StaticType.table;
+    if (isFunc) return funcDef!.staticTypeInfo;
+    if (isThread) return StaticType.thread;
+    return switch (deref().value) {
+      null => StaticType.unit,
+      final int _ => StaticType.integer,
+      final double _ => StaticType.float,
+      final bool _ => StaticType.boolean,
+      final String _ => StaticType.string,
+      final Object _ => StaticType.any,
     };
   }
 

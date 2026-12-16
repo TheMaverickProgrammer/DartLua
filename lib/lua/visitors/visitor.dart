@@ -1,4 +1,5 @@
 import 'package:puredartlua/lua/passes/lexer.dart';
+import 'package:puredartlua/lua/visitors/runtime/luaobject.dart';
 
 /// Base grammar node.
 abstract class Stmt {
@@ -36,10 +37,17 @@ class DeclArg extends Stmt {
 
   Token get id => super.token;
 
-  DeclArg(super.token, {this.isOptional = false});
+  final StaticType _staticTypeInfo;
+
+  DeclArg(super.token, {this.isOptional = false, StaticType? staticTypeInfo})
+  : _staticTypeInfo = staticTypeInfo ?? StaticType.any;
 
   /// Shorthand for [id.lexeme].
   String get lexeme => id.lexeme;
+
+  String get fqn => '$lexeme: ${staticTypeInfo.fqn}';
+
+  StaticType get staticTypeInfo => _staticTypeInfo;
 
   @override
   R accept<R>(Visitor<R> v) => v.visitDeclArg(this);
@@ -314,13 +322,23 @@ class FuncExpr extends MathExpr {
   /// expressions. e.g. `foo:bar().doh`.
   String get id => idParts.map((e) => e.token.lexeme).join('.');
 
+  // Returns the static type info of this function definition.
+  StaticType get staticTypeInfo => StaticType('function $id(${args.map((e)=>e.fqn).join(',')})');
+
   /// Convenience method to generate html stubs
   /// when generating documentation.
-  String get argsHtml {
+  /// [withStaticTypeInfo] is false by default.
+  /// If set to true, every parameter in the function parameter list
+  /// will contain static type information to the right of them in the
+  /// following form: `a: T`
+  String argsHtml({bool withStaticTypeInfo = false}) {
     String html = '';
     int brackets = 0;
     for (final DeclArg arg in args) {
-      final String lexeme = arg.lexeme;
+      final String lexeme = switch(withStaticTypeInfo) {
+        true => arg.fqn,
+        false => arg.lexeme,
+      };
 
       decorate(String s) {
         if (arg.isOptional) {
