@@ -70,6 +70,12 @@ class LuaAutoDoc {
   /// will be place in a toolbar at the top.
   final bool showSidebarIndex;
 
+  /// Optional flag (default: false). If set to true, every function and object
+  /// to be documented will include its known static type information next to
+  /// its label. Functions will include a return type and function parameters
+  /// will also include their type information.
+  final bool showStaticTypeInfo;
+
   /// Construct an autodoc instance with [title] and [version]
   /// subtext. By default [showDateTime] is false. If set to true,
   /// a datetime stamp stub will appear near the title of the ToC.
@@ -84,6 +90,7 @@ class LuaAutoDoc {
     this.showSidebarIndex = false,
     this.js = prism.js,
     this.css = prism.css,
+    this.showStaticTypeInfo = false,
   });
 
   /// Given a [runtime] implementation and an [outDir],
@@ -167,7 +174,7 @@ class LuaAutoDoc {
 
       /// Visit and inspect the lua object for doc configurations.
       /// The return string will decorated html.
-      _body += luaObj2Html(key, value);
+      _body += luaObj2Html(key, value, withStaticTypeInfo: showStaticTypeInfo);
 
       final String k = value.doc?.category ?? 'Other';
       if (!_indexHtml.containsKey(k)) {
@@ -246,7 +253,7 @@ class LuaAutoDoc {
   /// new anchor tag. After visiting, [popPath] is called to restore
   /// the previous depth information. The end result is a [String]
   /// of decorated html for the autodoc.
-  String luaObj2Html(String title, LuaObject luaObj, {LuaObject? parent}) {
+  String luaObj2Html(String title, LuaObject luaObj, {LuaObject? parent, bool withStaticTypeInfo = false}) {
     if (_visited.containsKey(luaObj) || (luaObj.doc?.noHtml ?? true)) {
       // TODO: Better cycle detection.
       return '';
@@ -260,20 +267,24 @@ class LuaAutoDoc {
       final String s => ' <$s> ',
       _ => '',
     };
+    final String typeInfo = switch(withStaticTypeInfo) {
+      false => '',
+      true => luaObj.staticTypeInfo.fqn
+    };
     if (luaObj.skipSemanitcs || (luaObj.isTable && luaObj.isNotFunc)) {
       final String anchor = pushPath(title);
       header += '<a id="$anchor"></a>';
       header +=
           '''
           <h3 class="lua-table">
-          <a href="#$anchor">$title</a>: <b>table$attr</b>
+          <a href="#$anchor">$title</a>: <b>table$attr$typeInfo</b>
           </h3>
           ''';
 
       content += '<ul>';
       for (var MapEntry(:key, :value) in luaObj.fields?.entries ?? {}) {
         final String valueStr = switch (value) {
-          final LuaObject obj => luaObj2Html(key, obj.deref(), parent: luaObj),
+          final LuaObject obj => luaObj2Html(key, obj.deref(), parent: luaObj, withStaticTypeInfo: withStaticTypeInfo,),
           _ => '',
         };
         content += valueStr;
@@ -286,11 +297,17 @@ class LuaAutoDoc {
         final FuncExpr def = luaObj.funcDef!;
         header += '<span>';
         header += '<a id="$anchor"></a>';
+
+        final String typeInfo = switch(withStaticTypeInfo) {
+          false => '',
+          true => ': ${def.returnType}',
+        };
+
         header +=
             '''
             <h3 class="lua-func">
               <a href="#$anchor">${def.id}</a>
-              ${def.argsHtml}
+              ${def.argsHtml(withStaticTypeInfo: withStaticTypeInfo)}$typeInfo
             </h3>
             ''';
         header += '</span>';
@@ -311,7 +328,7 @@ class LuaAutoDoc {
           <span>
             <a id="$anchor"></a>
             <h3 class="lua-field">
-              <a href="#$anchor">$dot$title$attr</a>
+              <a href="#$anchor">$dot$title$attr$typeInfo</a>
             </h3>
           </span>
           ''';

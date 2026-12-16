@@ -108,6 +108,7 @@ class LuaBreakStmtException {}
 class LuaFuncBuilder {
   final String id;
   final List<DeclArg> args = [];
+  StaticType returnType = StaticType.any;
 
   LuaFuncBuilder._(this.id);
 
@@ -117,15 +118,22 @@ class LuaFuncBuilder {
   /// If [optional] is true, then any generated HTML documentation
   /// will decorate this parameter with '[]' pairs. This named argument
   /// does nothing to the semantics or the lua runtime.
-  LuaFuncBuilder arg(String id, {bool optional = false}) =>
-      this..args.add(DeclArg(Token.synthesized(id), isOptional: optional));
+  LuaFuncBuilder arg(String id, {bool optional = false, StaticType? type,}) =>
+      this..args.add(
+        DeclArg(
+          Token.synthesized(id),
+          isOptional: optional,
+          staticTypeInfo: type ?? StaticType.any,
+        ));
 
-  LuaFuncBuilder self() =>
-      this..args.add(DeclArg(Token.synthesized('self', type: TokenType.kSelf)));
+  LuaFuncBuilder self({StaticType? type}) =>
+      this..args.add(DeclArg(Token.synthesized('self', type: TokenType.kSelf), staticTypeInfo: type));
 
   LuaFuncBuilder varargs() =>
       this
         ..args.add(DeclArg(Token.synthesized('...', type: TokenType.kSpread)));
+
+  LuaFuncBuilder returns(StaticType type) => this..returnType = type;
 
   LuaObject exec({Function? call}) {
     final closure = call ?? () => LuaObject.variable('ret_$id', null);
@@ -136,6 +144,7 @@ class LuaFuncBuilder {
       body: [],
       args: args,
       idParts: [RawExpr(token)],
+      returnType: returnType,
     );
 
     return LuaObject.func(id, def, closure);
@@ -216,7 +225,7 @@ class LuaObject {
   /// If this lua object is a function, it will have [FuncExpr]
   /// node with information about its arguments.
   FuncExpr? funcDef;
-  
+
   /// If this lua object is a function, it will have [Scope]
   /// to evaluate closures correctly.
   Scope? scope;

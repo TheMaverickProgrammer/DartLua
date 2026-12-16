@@ -307,7 +307,7 @@ class FuncExpr extends MathExpr {
   final List<RawExpr> idParts;
   final List<DeclArg> args;
   final List<Stmt> body;
-
+  final StaticType returnType;
   /// Whether or not this function was declare
   /// with 'local' keyword.
   final bool local;
@@ -323,7 +323,8 @@ class FuncExpr extends MathExpr {
   String get id => idParts.map((e) => e.token.lexeme).join('.');
 
   // Returns the static type info of this function definition.
-  StaticType get staticTypeInfo => StaticType('function $id(${args.map((e)=>e.fqn).join(',')})');
+  StaticType get staticTypeInfo =>
+    StaticType('function (${args.map((e)=>e.fqn).join(',')}): ${returnType.fqn}');
 
   /// Convenience method to generate html stubs
   /// when generating documentation.
@@ -367,10 +368,15 @@ class FuncExpr extends MathExpr {
     required this.body,
     required this.args,
     required this.idParts,
+    this.returnType = StaticType.any,
   }) : local = false;
 
   /// Construct a function without an [id].
-  FuncExpr.anonymous(super.token, {required this.body, required this.args})
+  FuncExpr.anonymous(super.token, {
+    required this.body, 
+    required this.args,
+    this.returnType = StaticType.any,
+    })
     : idParts = [],
       local = false;
 
@@ -379,6 +385,7 @@ class FuncExpr extends MathExpr {
     : idParts = from.idParts,
       body = from.body,
       args = from.args,
+      returnType = from.returnType,
       local = true,
       super(from.token);
 
