@@ -6,6 +6,9 @@ import 'package:puredartlua/lua/visitors/visitor.dart';
 
 import 'prism.dart' as prism;
 
+typedef SidebarDetails = Map<String, List<String>>;
+typedef SidebarContent = Map<String, SidebarDetails>;
+
 /// This class builds a single-page html webpage
 /// from the documentation of all the global variables
 /// in a provided runtime implementation.
@@ -93,6 +96,149 @@ class LuaAutoDoc {
     this.showStaticTypeInfo = false,
   });
 
+  String head(String title) {
+    return '''
+          <head>
+            <meta charset="UTF-8">
+            <meta name="viewport" content="width=device-width, initial-scale=1">
+            <title>$title</title>
+            <style>$css</style>
+          </head>
+          ''';
+  }
+
+  String html(String title, SidebarContent sidebarContent) {
+      final String sidebarOrFloater = switch(showSidebarIndex) {
+        true => sidebar(sidebarContent),
+        false => '<div id="floater">Top ▲</div>',
+      };
+
+      return '''
+            <!DOCTYPE html>
+            <html lang="en">
+              ${head(title)}
+              <body>
+                ${header(title)}
+                $sidebarOrFloater
+                ${mainContent()}
+                ${scripts()}
+              </body>
+            </html>
+            ''';
+  }
+
+  String header(String name) {
+    final String btnMenu = switch(showSidebarIndex) {
+      true => '''
+              <button class="menu-toggle" onclick="document.body.classList.toggle('menu-open')">
+              ☰
+              </button>
+              ''',
+      false => '',
+    };
+
+    final String fmtdate = DateFormat(dateTimeFormat).format(DateTime.now());
+    final String clss = switch(showSidebarIndex) {
+      true => "header fixed",
+      false => "header"
+    };
+
+    return '''
+          <header class="$clss">
+            $btnMenu
+            <a class="header-name" href="#">$title</a>
+            ${version != null? '<span class="header-version">$version</span>' : ''}
+            ${dateTimeFormat != null? '<span class="header-datetime">Generated $fmtdate</span>': ''}
+          </header>
+          ''';
+  }
+
+  String makeSidebarDetails(String parent, List<String> children) {
+    final String navchildren =
+      children.map((e) => '<a href="#">$e</a>').join('\n');
+
+    return '''
+          <details>
+            <summary>$parent</summary>
+            <div class="nav-children">
+              $navchildren
+            </div>
+          </details>
+          ''';
+  }
+
+  String makeSidebarGroup(String heading, SidebarDetails content) {
+    final String details =
+      content.entries.map((e) => makeSidebarDetails(e.key, e.value)).join('\n');
+
+      return '''
+            <div class="nav-group">
+              <div class="nav-heading">$heading</div>
+              $details
+            </div>
+            ''';
+    }
+
+  String sidebar(SidebarContent groups) {
+    final String navgroups =
+      groups.entries.map((e) => makeSidebarGroup(e.key, e.value)).join('\n');
+
+    return '''
+          <div class="backdrop" onclick="document.body.classList.remove('menu-open')"></div>
+          <aside class="sidebar" id="sidebar">
+            <div class="sidebar-search">
+              <input id="search" type="search" placeholder="Search...">
+            </div>
+            <nav>
+              $navgroups
+            </nav>
+          </aside>
+          ''';
+  }
+
+  String mainContent() {
+    return '''
+          <main class="content">
+            <div class="breadcrumbs"></div>
+            $_body
+          </main>
+          ''';
+  }
+
+  String scripts() {
+    final String sidebar;
+    if(showSidebarIndex) {
+      sidebar = '''
+                  document.querySelectorAll('.sidebar a').forEach(link => {
+                    link.addEventListener('click', () => {
+                      document.body.classList.remove('menu-open');
+                    });
+                  });
+                ''';
+    } else {
+      sidebar = '''
+                const f = document.getElementById('floater');
+
+                f.addEventListener('click', () => {
+                  window.location.href = '#';
+                });
+
+                window.addEventListener('scroll', () => {
+                  f.classList.toggle('show', window.scrollY > 0);
+                });
+                ''';
+    }
+
+    return '''
+          <script>
+            $sidebar
+          </script>
+          <script>
+            $js
+          </script>
+          ''';
+  }
+
   /// Given a [runtime] implementation and an [outDir],
   /// collects the global variables and extracts their [LuaDoc]
   /// information while traversing lua objects and their properties.
@@ -101,62 +247,6 @@ class LuaAutoDoc {
   ///
   /// The file will be generated at "[outDir]/index.html".
   void generateDocs(BaseRuntime runtime, {required String outDir}) {
-    _html = '<html>';
-    _html += '<script>$js</script>';
-    _html += '<style>$css</style>';
-
-    /// Start the toolbar
-    _html += '''
-      <header style="
-        flex: 0 0 50px;
-        display: flex;
-        flex-direction: row;
-        align-items: center;
-        top: 0;
-        z-index: 10;
-        padding-left: 30px;
-        padding-right: 30px;
-        justify-content: center;
-        ">''';
-    _html += '<div class="version-info" style="margin:10px">';
-    _html += '<span class="version-title" style="margin:10px">$title</span>';
-
-    /// Optional versioning.
-    if (version != null) {
-      _html +=
-          '<span class="version-number" style="margin:10px">$version</span>';
-    }
-
-    /// Optional date time of generation.
-    if (dateTimeFormat != null) {
-      _html +=
-          '''
-          <span class="version-datetime" 
-          style="margin:10px">
-          Generated ${DateFormat(dateTimeFormat).format(DateTime.now())}
-          </span>
-          ''';
-    }
-
-    _html += '</div>';
-    _html += '''
-      </header>
-    ''';
-
-    /// Start the main content output.
-
-    _html += switch (showSidebarIndex) {
-      true =>
-        '''
-        <main style="
-          flex: 1;
-          display: flex;
-          flex-direction: row;
-        ">
-        ''',
-      false => '<main>',
-    };
-
     /// Sorts content alphabetically.
     final sortedIndex =
         runtime.global.vars.entries
@@ -168,6 +258,9 @@ class LuaAutoDoc {
             .toList()
           ..sort((a, b) => a.key.compareTo(b.key));
 
+    final SidebarContent sidebar = {};
+    final SidebarDetails api = sidebar.putIfAbsent('API Reference', () => {});
+
     /// Visit each object and construct categories for the index listing.
     for (var MapEntry(:key, :value) in sortedIndex) {
       if (value.doc?.noHtml ?? true) continue;
@@ -176,49 +269,15 @@ class LuaAutoDoc {
       /// The return string will decorated html.
       _body += luaObj2Html(key, value, showTypes: showStaticTypeInfo);
 
-      final String k = value.doc?.category ?? 'Other';
-      if (!_indexHtml.containsKey(k)) {
-        _indexHtml[k] = '';
+      final String k = value.doc?.category ?? 'Uncategorized';
+      if (!api.containsKey(k)) {
+        api[k] = [];
       }
 
-      /// Build the index separately from the body.
-      _indexHtml[k] = '${_indexHtml[k]!}<a href="#$key">$key</a><br/>';
+      api[k]!.add(key);
     }
 
-    if (showSidebarIndex) {
-      /// Write out the content inside a sidebar div.
-      _html += '''
-        <div class="sidebar"
-          style="
-          order:1;
-          position: sticky;
-          top: 90px;
-          flex: 0 1 230px;
-          min-height: 0%;
-          max-height: 95%;
-          height: 90vh;
-          overflow-y: auto;
-          ">
-        ''';
-      _html += renderIndex();
-      _html += '</div>';
-    } else {
-      /// Add an html button to return the reader to the top page index.
-      _html += '<div id="floater"><a href="#">▲</a></div>';
-      _html += renderIndex();
-
-      /// Separate the index from the docs.
-      _html += '<hr>';
-    }
-
-    /// Append the body to the output html.
-    if (showSidebarIndex) {
-      _html += '<div style="order:2;flex:1;padding:20px;">$_body</div>';
-    } else {
-      _html += '<div style="padding: 20px">$_body</div>';
-    }
-    _html += '</main>';
-    _html += '</html>';
+    _html = html(title, sidebar);
 
     /// Finally, write out the document on disk.
     final out = '$outDir/index.html';
@@ -279,13 +338,17 @@ class LuaAutoDoc {
           ''';
 
       content += '<ul>';
-      for (var MapEntry(:key, :value) in luaObj.fields?.entries ?? {}) {
+      final entries = luaObj.fields?.entries ?? {};
+      for (var MapEntry(:key, :value) in entries) {
         final String valueStr = switch (value) {
-          final LuaObject obj => 
-            luaObj2Html(key, obj.deref(), parent: luaObj, showTypes: showTypes,),
+          final LuaObject obj =>
+            luaObj2Html(key.toString(), obj.deref(), parent: luaObj, showTypes: showTypes,),
           _ => '',
         };
         content += valueStr;
+      }
+      if(entries.isEmpty) {
+        content += '<i>No Entries</i>';
       }
       content += '</ul>';
       popPath();
@@ -302,9 +365,9 @@ class LuaAutoDoc {
           final a = _anchors[t];
 
           if(a == null) {
-            returnTypeInfo = ': $t';
+            returnTypeInfo = ' &rarr; $t';
           } else {
-            returnTypeInfo = ': <a href="$a">$t</a>';
+            returnTypeInfo = ' &rarr; <a href="$a">$t</a>';
           }
         } else {
           returnTypeInfo = '';
@@ -314,7 +377,7 @@ class LuaAutoDoc {
             '''
             <h3 class="lua-func">
               <a href="#$anchor">${def.id}</a>
-              ${def.argsHtml(withType: showTypes)}$returnTypeInfo
+              <div class="lua-func-sig">${def.argsHtml(withType: showTypes)}$returnTypeInfo</div>
             </h3>
             ''';
         header += '</span>';
@@ -337,7 +400,11 @@ class LuaAutoDoc {
         final t = luaObj.staticTypeInfo.fqn;
         final a = _anchors[t];
 
-        typeInfo = '<a href="$a">$t</a>';
+        if(a == null) {
+          typeInfo = ': $t';
+        } else {
+          typeInfo = ': <a href="$a">$t</a>';
+        }
       }
 
       final Object? value = luaObj.value;
@@ -346,7 +413,7 @@ class LuaAutoDoc {
           <span>
             <a id="$anchor"></a>
             <h3 class="lua-field">
-              <a href="#$anchor">$dot$title$attr$typeInfo</a>
+              <a href="#$anchor" data-tooltip="$typeInfo">$dot$title$attr$typeInfo</a>
             </h3>
           </span>
           ''';
@@ -379,16 +446,5 @@ class LuaAutoDoc {
     }
 
     return '$header$content';
-  }
-
-  String renderIndex() {
-    String out = '';
-
-    /// Output index information collected earlier.
-    for (var MapEntry(:key, :value) in _indexHtml.entries) {
-      out += '<h2>$key</h2>';
-      out += value;
-    }
-    return out;
   }
 }

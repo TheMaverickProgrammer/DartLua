@@ -473,7 +473,7 @@ print(f(7)) -- prints 13
     final defNext =
       LuaFuncBuilder.create('next')
       .arg('table')
-      .arg('key', optional: true)
+      .option('key')
       .exec(call: next);
 
     defGlobal(defNext).doc = LuaDoc(
@@ -496,7 +496,7 @@ print(f(7)) -- prints 13
         LuaFuncBuilder.create('insert')
           .arg('t')
           .arg('position')
-          .arg('value', optional: true)
+          .option('value')
           .exec(
             call: () {
               LuaObject? tableData = findVar('t');
@@ -1310,7 +1310,12 @@ table.insert(t, "foo")
       return double.tryParse(s);
     }
 
-    defGlobal(LuaFuncBuilder.create('tonumber').arg('v').arg('base', optional: true).exec(call: tonumber),
+    defGlobal(
+      LuaFuncBuilder
+      .create('tonumber')
+      .arg('v')
+      .option('base')
+      .exec(call: tonumber),
     ).doc = LuaDoc(
       category: catRuntime,
       html: '''

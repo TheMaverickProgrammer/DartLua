@@ -24,53 +24,327 @@ code[class*=language-],pre[class*=language-]{color:#ccc;background:0 0;font-fami
 /// and adds additional styling to be used
 /// in the final html output documentation.
 const css =
-    '''
-        $_css
+'''
+$_css
 
-        html {
-          background-color: #F8F8F8 ;
-        }
+/* ROOT */
 
-        h1, h2, h3, h4, h5, .version-info {
-          color: #000080;
-          font-family: Verdana, Geneva, sans-serif;
-          font-weight: normal;
-          font-style: normal;
-          text-align: left;
-        }
+html {
+  background-color: #F8F8F8 ;
+}
 
-        a:link {
-          color: #000080;
-        }
+:root {
+  --bg: #FFF;
+  --sidebar: #FFF;
+  --surface: #DDD;
+  --border: #CCC;
+  --text: #000;
+  --muted: #111;
+  --accent: #333;
+  --active: #555;
+  --summary: #222;
+  --menu-toggle: #333;
+  --link: #11a;
+  --link-hover: #33a;
+  --link-hover-bg: #DDD;
+  --code: #222;
+  --code-bg: #444;
+}
 
-        a:link:hover {
-          background-color: #D0D0FF;
-          color: #000080;
-          border-radius: 4px;
-        }
+* {
+    box-sizing: border-box;
+}
 
-        code {
-          font-size: 12pt;
-        }
+body {
+  color: var(--text);
+  font-family: Helvetica, Arial, sans-serif ;
+  text-align: justify ;
+  line-height: 1.25 ;
+  margin: 16px auto ;
+  padding: 32px ;
+  max-width: 70em ;
+  width: 90% ;
+}
 
-        body {
-          background-color: #FFFFFF ;
-          color: #000000 ;
-          font-family: Helvetica, Arial, sans-serif ;
-          text-align: justify ;
-          line-height: 1.25 ;
-          margin: 16px auto ;
-          padding: 32px ;
-          border: solid #ccc 1px ;
-          border-radius: 20px ;
-          max-width: 70em ;
-          width: 90% ;
-        }
+/* LINKS */
 
-        #floater {
-          position: fixed;
-          top: 0%;
-          right: 50%;
-          z-index: 1;
-        }
-        ''';
+a:link {
+  color: var(--link);
+}
+
+a:link:hover {
+  background-color: var(--link-hover-bg);
+  color: var(--link-hover);
+  border-radius: 4px;
+}
+
+#floater {
+  color: var(--text);
+  position: fixed;
+  bottom: 1%;
+  right: 1%;
+  font-size: large;
+  visibility: hidden;
+  z-index: 1;
+  transform: translateY(120%);
+  transition: transform 0.3s ease;
+}
+
+#floater.show {
+  visibility: visible;
+  transform: translateY(0);
+}
+
+#floater:hover {
+  color: var(--accent);
+  cursor: pointer;
+}
+
+/* HEADER */
+
+h1, h2, h3, h4, h5, .version-info {
+  color: var(--text);
+  font-family: Verdana, Geneva, sans-serif;
+  font-weight: normal;
+  font-style: normal;
+  text-align: left;
+  border-bottom: 1px solid var(--border);
+}
+
+.header {
+  height: 60px;
+  inset: 0 0 auto;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 0 24px;
+  background: var(--sidebar);
+  border-bottom: 1px solid var(--border);
+}
+
+.fixed {
+  position: fixed;
+}
+
+.header-title {
+  color: var(--header);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.header-version {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.header-datetime {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.menu-toggle {
+  display: none;
+  background: none;
+  border: 0;
+  color: var(--menu-toggle);
+  font-size: 22px;
+  cursor: pointer;
+}
+
+/* SIDEBAR */
+
+@property --sidebar-width {
+syntax: '<length>';
+inherits: true;
+initial-value: 250px;
+}
+
+.sidebar {
+  position: fixed;
+  top: 60px;
+  bottom: 0;
+  left: 0;
+  width: var(--sidebar-width);
+  padding: 20px 16px;
+  overflow-y: auto;
+  background: var(--sidebar);
+  border-right: 1px solid var(--border);
+}
+
+.sidebar-search input {
+  width: 100%;
+  padding: 10px 12px;
+  margin-bottom: 25px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--active);
+  font: inherit;
+  font-size: 13px;
+  outline: none;
+}
+
+.sidebar-search input:focus {
+  border-color: var(--accent);
+}
+
+/* NAVIGATION */
+
+.nav-group {
+  margin-bottom: 28px;
+}
+
+.nav-heading {
+  padding: 0 10px;
+  margin-bottom: 9px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: .09em;
+}
+
+.sidebar a,
+.sidebar summary {
+  display: block;
+  padding: 7px 11px;
+  border-radius: 6px;
+  color: var(--header);
+  font-size: 13px;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.sidebar a:hover,
+.sidebar summary:hover {
+  background: var(--surface);
+  color: var(--active);
+}
+
+.sidebar a.active {
+  background: var(--active);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.sidebar details {
+  margin: 3px 0;
+}
+
+.sidebar summary {
+  list-style: none;
+  font-weight: 600;
+}
+
+.sidebar summary::-webkit-details-marker {
+  display: none;
+}
+
+.sidebar summary::before {
+  content: "›";
+  display: inline-block;
+  margin-right: 9px;
+  transition: transform .15s;
+}
+
+.sidebar details[open] summary::before {
+  transform: rotate(90deg);
+}
+
+.nav-children {
+  margin-left: 12px;
+  padding-left: 10px;
+  border-left: 1px solid var(--border);
+}
+
+/* MAIN CONTENT */
+
+.content {
+  padding: 5px 55px 80px;
+  margin-top: 50px;
+  background: var(--bg);
+  border: solid var(--border) 1px ;
+  border-radius: 20px ;
+}
+
+body:has(#sidebar) .content {
+  margin-left: var(--sidebar-width);
+}
+
+body:not(:has(#sidebar)) .content {
+  margin-left: 0;
+}
+
+@media (max-width: 760px) {
+  .content {
+    margin-left: 0 !important;
+    padding: 5px 22px 60px;
+  }
+}
+
+.breadcrumbs {
+  color: var(--muted);
+  font-size: 12px;
+  margin-bottom: 22px;
+}
+
+.description {
+  color: var(--muted);
+}
+
+/* CODE */
+pre {
+  padding: 20px;
+  overflow-x: auto;
+  background: var(--code-bg);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  color: var(--code);
+  font: 13px/1.8 monospace;
+}
+
+code {
+  font-size: 12pt;
+}
+
+/* MOBILE */
+
+.backdrop {
+  display: none;
+}
+
+@media (max-width: 760px) {
+  .header {
+    padding: 0 16px;
+  }
+
+  .menu-toggle {
+    display: block;
+  }
+
+  .sidebar {
+    z-index: 30;
+    width: min(var(--sidebar-width), 85vw);
+    transform: translateX(calc(-1 * var(--sidebar-width)));
+    transition: transform .2s ease;
+  }
+
+  body.menu-open .sidebar {
+    transform: translateX(0);
+  }
+
+  body.menu-open .backdrop {
+    display: block;
+    position: fixed;
+    inset: 60px 0 0;
+    z-index: 20;
+    background: #0009;
+  }
+
+  h1 {
+    font-size: 30px;
+  }
+}
+''';

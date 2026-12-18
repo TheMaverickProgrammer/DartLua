@@ -115,15 +115,24 @@ class LuaFuncBuilder {
   factory LuaFuncBuilder.create(String id) => LuaFuncBuilder._(id);
 
   /// Create a [DeclArg] node corresponding to the [id].
-  /// If [optional] is true, then any generated HTML documentation
-  /// will decorate this parameter with '[]' pairs. This named argument
-  /// does nothing to the semantics or the lua runtime.
-  LuaFuncBuilder arg(String id, {bool optional = false, StaticType? type,}) =>
+  LuaFuncBuilder arg(String id, [StaticType? type]) =>
       this..args.add(
         DeclArg(
           Token.synthesized(id),
-          isOptional: optional,
-          staticTypeInfo: type ?? StaticType.any,
+          isOptional: false,
+          staticTypeInfo: type,
+        ));
+
+  /// Create an optional [DeclArg] node corresponding to the [id].
+  /// The generated HTML documentation will decorate this parameter
+  /// with '[]' pairs. This named argument does nothing to the
+  /// semantics or the lua runtime.
+  LuaFuncBuilder option(String id, [StaticType? type]) =>
+      this..args.add(
+        DeclArg(
+          Token.synthesized(id),
+          isOptional: true,
+          staticTypeInfo: type,
         ));
 
   LuaFuncBuilder self([StaticType? type]) =>
