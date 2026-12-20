@@ -334,15 +334,24 @@ class FuncExpr extends MathExpr {
   /// [withType] is false by default.
   /// If set to true, every parameter in the function parameter list
   /// will contain static type information to the right of them in the
-  /// following form: `a: T`
-  String argsHtml({bool withType = false}) {
+  /// following form: `a: T`.
+  /// If [staticTypeTips] mapping is provided, then mapped string
+  /// will appear as a tool-tip attribute.
+  String argsHtml({bool withType = false, StaticTypeTips? tips}) {
     String html = '';
     int brackets = 0;
     for (final DeclArg arg in args) {
-      final String lexeme = switch(withType) {
-        true => arg.fqn,
-        false => arg.lexeme,
+      final String lexeme = arg.lexeme;
+      final String typeInfo = arg.staticTypeInfo.toString();
+      final String type = switch(withType) {
+        false => '',
+        true => switch(tips?[arg.staticTypeInfo]) {
+            null => ': $typeInfo',
+            final String s => ': <span class="arg-type" data-tooltip="$s">$typeInfo</span>'
+          }
       };
+
+      a(String s) => '<span class="arg">$s$type</span>';
 
       decorate(String s) {
         if (arg.isOptional) {
@@ -353,8 +362,8 @@ class FuncExpr extends MathExpr {
       }
 
       html = switch (html.isEmpty) {
-        true => decorate(lexeme),
-        false => '$html ${decorate(', $lexeme')}',
+        true => decorate(a(lexeme)),
+        false => '$html ${decorate(', ${a(lexeme)}')}',
       };
     }
 
@@ -363,6 +372,17 @@ class FuncExpr extends MathExpr {
     }
 
     return '($html)';
+  }
+
+  String returnHtml({bool withType = false, StaticTypeTips? tips}) {
+    if(!withType) return '';
+
+    final String type = switch(tips?[returnType]) {
+        null => '$returnType',
+        final String s => '<span class="arg-type" data-tooltip="$s">$returnType</span>'
+    };
+
+    return ' &rarr; <span class="arg">$type</span>';
   }
 
   /// Construct a function with an [id].

@@ -54,6 +54,7 @@ final class StaticType {
 
     final int len = args.length;
     if(other.args.length != len) return false;
+
     for(int i = 0; i < len; i++) {
       if(other.args[i] != args[i]) return false;
     }
@@ -115,6 +116,10 @@ final class StaticType {
   StaticType.not(StaticType a): this('¬$a', [a], StaticTypeMeta.algebraic);
   StaticType.tuple(List<StaticType> ts) : this('(${ts.join(', ')})', ts, StaticTypeMeta.algebraic);
 }
+
+/// Map StaticTypes to additional tool tip information
+/// in the autodoc output html.
+typedef StaticTypeTips = Map<StaticType, String>;
 
 /// Coroutine status values.
 enum LuaThreadStatus { suspended, running, dead }
@@ -181,7 +186,13 @@ class LuaFuncBuilder {
         ));
 
   LuaFuncBuilder self([StaticType? type]) =>
-      this..args.add(DeclArg(Token.synthesized('self', type: TokenType.kSelf), staticTypeInfo: type));
+      this
+        ..args.add(
+            DeclArg(
+              Token.synthesized('self', type: TokenType.kSelf),
+              staticTypeInfo: type
+            )
+          );
 
   LuaFuncBuilder varargs([StaticType? type]) =>
       this

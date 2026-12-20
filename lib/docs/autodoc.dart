@@ -79,6 +79,11 @@ class LuaAutoDoc {
   /// will also include their type information.
   final bool showStaticTypeInfo;
 
+  /// Optional flag (default: null). If non-null and [showStaticTypeInfo] is
+  /// true, then when the user hovers over the types in function signatures,
+  /// additional text will display to provide helpful hints to the reader.
+  final StaticTypeTips? typeTips;
+
   /// Construct an autodoc instance with [title] and [version]
   /// subtext. By default [showDateTime] is false. If set to true,
   /// a datetime stamp stub will appear near the title of the ToC.
@@ -94,6 +99,7 @@ class LuaAutoDoc {
     this.js = prism.js,
     this.css = prism.css,
     this.showStaticTypeInfo = false,
+    this.typeTips,
   });
 
   String head(String title) {
@@ -267,7 +273,13 @@ class LuaAutoDoc {
 
       /// Visit and inspect the lua object for doc configurations.
       /// The return string will decorated html.
-      _body += luaObj2Html(key, value, showTypes: showStaticTypeInfo);
+      _body +=
+        luaObj2Html(
+          key,
+          value,
+          showTypes: showStaticTypeInfo,
+          typeTips: typeTips
+        );
 
       final String k = value.doc?.category ?? 'Uncategorized';
       if (!api.containsKey(k)) {
@@ -312,7 +324,15 @@ class LuaAutoDoc {
   /// new anchor tag. After visiting, [popPath] is called to restore
   /// the previous depth information. The end result is a [String]
   /// of decorated html for the autodoc.
-  String luaObj2Html(String title, LuaObject luaObj, {LuaObject? parent, bool showTypes = false}) {
+  String luaObj2Html(
+    String title,
+    LuaObject luaObj,
+    {
+      LuaObject? parent,
+      bool showTypes = false,
+      StaticTypeTips? typeTips,
+    }
+  ) {
     if (_visited.containsKey(luaObj) || (luaObj.doc?.noHtml ?? true)) {
       // TODO: Better cycle detection.
       return '';
@@ -342,7 +362,13 @@ class LuaAutoDoc {
       for (var MapEntry(:key, :value) in entries) {
         final String valueStr = switch (value) {
           final LuaObject obj =>
-            luaObj2Html(key.toString(), obj.deref(), parent: luaObj, showTypes: showTypes,),
+            luaObj2Html(
+              key.toString(),
+              obj.deref(),
+              parent: luaObj,
+              showTypes: showTypes,
+              typeTips: typeTips
+              ),
           _ => '',
         };
         content += valueStr;
@@ -359,25 +385,14 @@ class LuaAutoDoc {
         header += '<span>';
         header += '<a id="$anchor"></a>';
 
-        final String returnTypeInfo;
-        if(showTypes) {
-          final t = def.returnType.fqn;
-          final a = _anchors[t];
-
-          if(a == null) {
-            returnTypeInfo = ' &rarr; $t';
-          } else {
-            returnTypeInfo = ' &rarr; <a href="$a">$t</a>';
-          }
-        } else {
-          returnTypeInfo = '';
-        }
+        final String ret = def.returnHtml(withType: showTypes, tips: typeTips);
+        final String args = def.argsHtml(withType: showTypes, tips: typeTips);
 
         header +=
             '''
             <h3 class="lua-func">
               <a href="#$anchor">${def.id}</a>
-              <div class="lua-func-sig">${def.argsHtml(withType: showTypes)}$returnTypeInfo</div>
+              <div class="lua-func-sig">$args$ret</div>
             </h3>
             ''';
         header += '</span>';

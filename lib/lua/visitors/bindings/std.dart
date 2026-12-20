@@ -11,6 +11,12 @@ final StaticType typeNonNullAny =
     StaticType.not(StaticType.nil)
   );
 
+final StaticType typeIntOrNil =
+  StaticType.or(StaticType.integer, StaticType.nil);
+
+final StaticType typeNumberOrInt =
+  StaticType.or(StaticType.number, StaticType.integer);
+
 final StaticType typeKVPair = StaticType.tuple([typeNonNullAny, StaticType.any]);
 final StaticType typeKVIPair = StaticType.tuple([StaticType.integer, StaticType.any]);
 final StaticType typePCallResults = StaticType.tuple([StaticType.boolean, StaticType.varargs()]);
@@ -1123,7 +1129,7 @@ mixin Std on BaseRuntime {
                 LuaFuncBuilder.create('random')
                     .option('m', StaticType.number)
                     .option('n', StaticType.number)
-                    .returns(StaticType.or(StaticType.number, StaticType.integer))
+                    .returns(typeNumberOrInt)
                     .exec(
                       call: () {
                         final m = findVar('m')?.valueAs<num>()?.toInt();
@@ -1358,7 +1364,7 @@ mixin Std on BaseRuntime {
       .create('tonumber')
       .arg('v', StaticType.string)
       .option('base', StaticType.integer)
-      .returns(StaticType.or(StaticType.number, StaticType.nil))
+      .returns(typeIntOrNil)
       .exec(call: tonumber),
     ).doc = LuaDoc(
       category: catRuntime,
