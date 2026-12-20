@@ -349,6 +349,7 @@ class LuaAutoDoc {
 
     if (luaObj.skipSemanitcs || (luaObj.isTable && luaObj.isNotFunc)) {
       final String anchor = pushPath(title);
+      header += '<section class="definition">';
       header += '<a id="$anchor"></a>';
       header +=
           '''
@@ -460,6 +461,6 @@ class LuaAutoDoc {
       content = '<div>$content</div>';
     }
 
-    return '$header$content';
+    return '$header$content</section>';
   }
 }

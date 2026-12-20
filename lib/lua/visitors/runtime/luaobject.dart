@@ -19,8 +19,11 @@ enum LuaType { unresolved, nil, table, ref, func, value, thread }
 enum StaticTypeMeta {
   none,
   list,
-  algebraic,
-  function,
+  tuple,
+  func,
+  or,
+  and,
+  not,
   varargs
 }
 
@@ -71,22 +74,9 @@ final class StaticType {
       return id;
     }
 
-    // Algebraic meta displays as-is.
-    if(meta == StaticTypeMeta.algebraic) {
-      return id;
-    }
-
-    if(meta == StaticTypeMeta.list) {
-      return id;
-    }
-
-    // All others use <T> notiation.
     return switch(meta) {
-      StaticTypeMeta.algebraic ||
-      StaticTypeMeta.list ||
-      StaticTypeMeta.function ||
-      StaticTypeMeta.varargs => id,
-      _ => '$id<${args.join(', ')}>',
+      StaticTypeMeta.none => '$id<${args.join(', ')}>',
+      _ => id,
     };
   }
 
@@ -107,14 +97,14 @@ final class StaticType {
     this(
       '(${args.join(', ')}) → $ret',
       [ret, ...args],
-      StaticTypeMeta.function
+      StaticTypeMeta.func
   );
   StaticType.varargs([StaticType? t]): this('...${t ?? ''}', [?t] , StaticTypeMeta.varargs);
-  StaticType.list(StaticType t): this('[]$t', [t], StaticTypeMeta.list);
-  StaticType.and(StaticType a, StaticType b): this('$a & $b', [a, b], StaticTypeMeta.algebraic);
-  StaticType.or(StaticType a, StaticType b): this('$a | $b', [a, b], StaticTypeMeta.algebraic);
-  StaticType.not(StaticType a): this('¬$a', [a], StaticTypeMeta.algebraic);
-  StaticType.tuple(List<StaticType> ts) : this('(${ts.join(', ')})', ts, StaticTypeMeta.algebraic);
+  StaticType.list(StaticType t, [int? sz]): this('[${sz ?? ''}]$t', [t, StaticType(sz?.toString() ?? '')], StaticTypeMeta.list);
+  StaticType.and(StaticType a, StaticType b): this('$a & $b', [a, b], StaticTypeMeta.and);
+  StaticType.or(StaticType a, StaticType b): this('$a | $b', [a, b], StaticTypeMeta.or);
+  StaticType.not(StaticType a): this('¬$a', [a], StaticTypeMeta.not);
+  StaticType.tuple(List<StaticType> ts) : this('(${ts.join(', ')})', ts, StaticTypeMeta.tuple);
 }
 
 /// Map StaticTypes to additional tool tip information

@@ -346,12 +346,15 @@ class FuncExpr extends MathExpr {
       final String type = switch(withType) {
         false => '',
         true => switch(tips?[arg.staticTypeInfo]) {
-            null => ': $typeInfo',
-            final String s => ': <span class="arg-type" data-tooltip="$s">$typeInfo</span>'
+            null => typeInfo,
+            final String s => '<span class="arg-type" data-tooltip="$s">$typeInfo</span>'
           }
       };
 
-      a(String s) => '<span class="arg">$s$type</span>';
+      a(String s) => switch(arg.staticTypeInfo.meta) {
+        StaticTypeMeta.varargs => '<span class="arg">$type</span>',
+        _ => '<span class="arg">$s: $type</span>',
+      };
 
       decorate(String s) {
         if (arg.isOptional) {
@@ -377,12 +380,34 @@ class FuncExpr extends MathExpr {
   String returnHtml({bool withType = false, StaticTypeTips? tips}) {
     if(!withType) return '';
 
-    final String type = switch(tips?[returnType]) {
-        null => '$returnType',
-        final String s => '<span class="arg-type" data-tooltip="$s">$returnType</span>'
-    };
+    render(StaticType t) {
+      final String? tip = tips?[t];
+      if(tip == null) {
+        String out;
+        if(t.meta == StaticTypeMeta.tuple) {
+          out = t.args.map((e) => render(e)).join(', ');
+          return '<span class="arg">($out)</span>';
+        } else if(t.meta == StaticTypeMeta.and) {
+          out = t.args.map((e) => render(e)).join(' } ');
+          return '<span class="arg">$out</span>';
+        } if(t.meta == StaticTypeMeta.and) {
+          out = t.args.map((e) => render(e)).join(' & ');
+          return '<span class="arg">$out</span>';
+        } if(t.meta == StaticTypeMeta.list) {
+          out = t.args.map((e) => render(e)).join();
+          return '<span class="arg">[]$out</span>';
+        } if(t.meta == StaticTypeMeta.not) {
+          out = t.args.map((e) => render(e)).join();
+          return '<span class="arg">¬$out</span>';
+        }
+        // else
+        return '<span class="arg-type">$t</span>';
+      } else {
+        return '<span class="arg-type" data-tooltip="$tip">$t</span>';
+      }
+    }
 
-    return ' &rarr; <span class="arg">$type</span>';
+    return ' &rarr; ${render(returnType)}</span>';
   }
 
   /// Construct a function with an [id].
