@@ -13,6 +13,17 @@ typedef LuaFieldsMap = Map<Object, LuaObject?>;
 /// All of the others are the expected user-facing lua types.
 enum LuaType { unresolved, nil, table, ref, func, value, thread }
 
+/// Used for rich type documentation for the autodoc.
+/// Serves no runtime purpose at this time.
+/// See: [StaticType.meta].
+enum StaticTypeMeta {
+  none,
+  list,
+  algebraic,
+  function,
+  varargs
+}
+
 /// Strict types for static analyzers and autodoc.
 /// For example, a [luaObject.value] may be a [LuaType.value]
 /// but we can know the declared type should be [StaticType.fqn]
@@ -20,7 +31,7 @@ enum LuaType { unresolved, nil, table, ref, func, value, thread }
 ///
 /// Paramters and return values can be specified in [FuncExpr]
 /// and will appear in the autodoc output.
-/// 
+///
 /// The [id] of the type can contain special symbols, for example
 /// it's commong for lua types to be defined in different namespaces
 /// e.g. `graphics.Rectangle`. For meta-typee information [args]
@@ -29,13 +40,17 @@ enum LuaType { unresolved, nil, table, ref, func, value, thread }
 /// This can fully represent a union, map, or other generics.
 final class StaticType {
   final String id;
-  final List<String> args;
+  final List<StaticType> args;
+  final StaticTypeMeta meta;
 
-  const StaticType(this.id, [this.args = const []]);
+  const StaticType(
+    this.id,
+    [this.args = const [], this.meta = StaticTypeMeta.none]);
 
   @override
   bool operator ==(Object other) {
     if(other is! StaticType || other.id != id) return false;
+    if(other.meta != meta) return false;
 
     final int len = args.length;
     if(other.args.length != len) return false;
@@ -47,7 +62,7 @@ final class StaticType {
   }
 
   @override
-  int get hashCode => Object.hash(id, Object.hashAll(args));
+  int get hashCode => Object.hash(id, meta, Object.hashAll(args));
 
   @override
   String toString() {
@@ -55,20 +70,50 @@ final class StaticType {
       return id;
     }
 
-    return '$id<${args.join(',')}>';
+    // Algebraic meta displays as-is.
+    if(meta == StaticTypeMeta.algebraic) {
+      return id;
+    }
+
+    if(meta == StaticTypeMeta.list) {
+      return id;
+    }
+
+    // All others use <T> notiation.
+    return switch(meta) {
+      StaticTypeMeta.algebraic ||
+      StaticTypeMeta.list ||
+      StaticTypeMeta.function ||
+      StaticTypeMeta.varargs => id,
+      _ => '$id<${args.join(', ')}>',
+    };
   }
 
   String get fqn => toString();
 
-  static const StaticType unit = StaticType('void');
   static const StaticType thread = StaticType('thread');
   static const StaticType table = StaticType('table');
   static const StaticType any = StaticType('any');
   static const StaticType nil = StaticType('nil');
   static const StaticType string = StaticType('string');
   static const StaticType integer = StaticType('int');
-  static const StaticType float = StaticType('float');
+  static const StaticType double = StaticType('double');
+  static const StaticType number = StaticType('number');
   static const StaticType boolean = StaticType('bool');
+
+  StaticType.function(
+    [List<StaticType> args = const [], StaticType ret = StaticType.any]):
+    this(
+      '(${args.join(', ')}) → $ret',
+      [ret, ...args],
+      StaticTypeMeta.function
+  );
+  StaticType.varargs([StaticType? t]): this('...${t ?? ''}', [?t] , StaticTypeMeta.varargs);
+  StaticType.list(StaticType t): this('[]$t', [t], StaticTypeMeta.list);
+  StaticType.and(StaticType a, StaticType b): this('$a & $b', [a, b], StaticTypeMeta.algebraic);
+  StaticType.or(StaticType a, StaticType b): this('$a | $b', [a, b], StaticTypeMeta.algebraic);
+  StaticType.not(StaticType a): this('¬$a', [a], StaticTypeMeta.algebraic);
+  StaticType.tuple(List<StaticType> ts) : this('(${ts.join(', ')})', ts, StaticTypeMeta.algebraic);
 }
 
 /// Coroutine status values.
@@ -138,9 +183,15 @@ class LuaFuncBuilder {
   LuaFuncBuilder self([StaticType? type]) =>
       this..args.add(DeclArg(Token.synthesized('self', type: TokenType.kSelf), staticTypeInfo: type));
 
-  LuaFuncBuilder varargs() =>
+  LuaFuncBuilder varargs([StaticType? type]) =>
       this
-        ..args.add(DeclArg(Token.synthesized('...', type: TokenType.kSpread)));
+        ..args.add(
+            DeclArg(
+              Token.synthesized('...', type: TokenType.kSpread),
+              isOptional: false,
+              staticTypeInfo: StaticType.varargs(type),
+              )
+            );
 
   LuaFuncBuilder returns(StaticType type) => this..returnType = type;
 
@@ -425,9 +476,9 @@ class LuaObject {
     if (isFunc) return funcDef!.staticTypeInfo;
     if (isThread) return StaticType.thread;
     return switch (deref().value) {
-      null => StaticType.unit,
+      null => StaticType.nil,
       final int _ => StaticType.integer,
-      final double _ => StaticType.float,
+      final double _ => StaticType.double,
       final bool _ => StaticType.boolean,
       final String _ => StaticType.string,
       final Object _ => StaticType.any,

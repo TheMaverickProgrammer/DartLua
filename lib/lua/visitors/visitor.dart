@@ -45,7 +45,10 @@ class DeclArg extends Stmt {
   /// Shorthand for [id.lexeme].
   String get lexeme => id.lexeme;
 
-  String get fqn => '$lexeme: ${staticTypeInfo.fqn}';
+  String get fqn => switch(staticTypeInfo.meta) {
+    StaticTypeMeta.varargs => staticTypeInfo.fqn,
+    _ => '$lexeme: ${staticTypeInfo.fqn}',
+  };
 
   StaticType get staticTypeInfo => _staticTypeInfo;
 

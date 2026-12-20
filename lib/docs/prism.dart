@@ -117,11 +117,14 @@ h1, h2, h3, h4, h5, .version-info {
   z-index: 10;
   display: flex;
   align-items: center;
-  justify-content: center;
   gap: 16px;
   padding: 0 24px;
   background: var(--sidebar);
   border-bottom: 1px solid var(--border);
+}
+
+body:not(:has(#sidebar)) .header {
+  justify-content: center;
 }
 
 .fixed {
@@ -156,9 +159,9 @@ h1, h2, h3, h4, h5, .version-info {
 /* SIDEBAR */
 
 @property --sidebar-width {
-syntax: '<length>';
-inherits: true;
-initial-value: 250px;
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 250px;
 }
 
 .sidebar {

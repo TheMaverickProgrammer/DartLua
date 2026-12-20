@@ -1,12 +1,19 @@
 import 'dart:math' as math;
 import 'package:puredartlua/lua/visitors/runtime/luaobject.dart';
-import 'package:puredartlua/lua/passes/lexer.dart';
 import 'package:puredartlua/lua/visitors/runtime/base.dart';
-import 'package:puredartlua/lua/visitors/visitor.dart';
 
-const catRuntime = 'Runtime';
-const catModules = 'Modules';
+const String catRuntime = 'Runtime';
+const String catModules = 'Modules';
 
+final StaticType typeNonNullAny =
+  StaticType.and(
+    StaticType.any,
+    StaticType.not(StaticType.nil)
+  );
+
+final StaticType typeKVPair = StaticType.tuple([typeNonNullAny, StaticType.any]);
+final StaticType typeKVIPair = StaticType.tuple([StaticType.integer, StaticType.any]);
+final StaticType typePCallResults = StaticType.tuple([StaticType.boolean, StaticType.varargs()]);
 typedef StdPrintCallback = void Function(String);
 
 /// If one implementation for coroutines are needed, then
@@ -83,8 +90,8 @@ mixin Std on BaseRuntime {
   /// - rawquals(t,k)
   void initStdMetatables() {
     final defSetMetatable = LuaFuncBuilder.create('setmetatable')
-        .arg('t')
-        .arg('mt')
+        .arg('t', StaticType.table)
+        .arg('mt', StaticType.table)
         .exec(
           call: () {
             final t = findVar('t');
@@ -111,7 +118,7 @@ mixin Std on BaseRuntime {
     );
 
     final defGetMetatable = LuaFuncBuilder.create('getmetatable')
-        .arg('t')
+        .arg('t', StaticType.table)
         .exec(
           call: () {
             final t = findVar('t');
@@ -133,9 +140,9 @@ mixin Std on BaseRuntime {
     );
 
     final defRawSet = LuaFuncBuilder.create('rawset')
-        .arg('t')
-        .arg('k')
-        .arg('v')
+        .arg('t', StaticType.table)
+        .arg('k', typeNonNullAny)
+        .arg('v', StaticType.any)
         .exec(
           call: () {
             final t = findVar('t');
@@ -167,8 +174,9 @@ mixin Std on BaseRuntime {
     );
 
     final defRawGet = LuaFuncBuilder.create('rawget')
-        .arg('t')
-        .arg('k')
+        .arg('t', StaticType.table)
+        .arg('k', typeNonNullAny)
+        .returns(StaticType.any)
         .exec(
           call: () {
             final t = findVar('t');
@@ -197,8 +205,9 @@ mixin Std on BaseRuntime {
     );
 
     final defRawEquals = LuaFuncBuilder.create('rawequal')
-        .arg('a')
-        .arg('b')
+        .arg('a', StaticType.any)
+        .arg('b', StaticType.any)
+        .returns(StaticType.boolean)
         .exec(
           call: () {
             final a = findVar('a');
@@ -230,7 +239,8 @@ mixin Std on BaseRuntime {
 
   void initStdStrings() {
     final defToString = LuaFuncBuilder.create('tostring')
-        .arg('value')
+        .arg('value', StaticType.any)
+        .returns(StaticType.string)
         .exec(
           call: () {
             final value = findVar('value');
@@ -244,14 +254,15 @@ mixin Std on BaseRuntime {
       html: '''
       Converts any lua object into a printable string.</br>
       Depending on the runtime implementation, calling
-      <code>tostring</code> on tables 
+      <code>tostring</code> on tables
       and functions print their address.
       ''',
     );
 
     // https://www.lua.org/pil/2.html
     final defType = LuaFuncBuilder.create('type')
-        .arg('obj')
+        .arg('obj', StaticType.any)
+        .returns(StaticType.string)
         .exec(
           call: () {
             final obj = findVar('obj');
@@ -318,25 +329,22 @@ mixin Std on BaseRuntime {
       return result;
     }
 
-    final token = Token.synthesized('require');
-    final defRequire = FuncExpr.named(
-      token,
-      body: [],
-      args: [DeclArg(Token.synthesized('path'))],
-      idParts: [RawExpr(token)],
-    );
+    final require = LuaFuncBuilder.create('require')
+    .arg('path', StaticType.string)
+    .returns(StaticType.table)
+    .exec(call: exec);
 
-    defGlobal(LuaObject.func('require', defRequire, exec)).doc = LuaDoc(
+    defGlobal(require).doc = LuaDoc(
       category: catRuntime,
       html: '''
       The runtime resolves the lua script identified by <code>path</code>, executes,
       and returns any values. This enables passing lua objects
       between files.
-<pre>
-<code class="language-lua">local f = require('fibonacci.lua')
-print(f(7)) -- prints 13
-</code>
-</pre>
+      <pre>
+        <code class="language-lua">local f = require('fibonacci.lua')
+        print(f(7)) -- prints 13
+        </code>
+      </pre>
       ''',
     );
   }
@@ -362,15 +370,12 @@ print(f(7)) -- prints 13
       });
     }
 
-    final token = Token.synthesized('ipairs');
-    final defIPairs = FuncExpr.named(
-      token,
-      body: [],
-      args: [DeclArg(Token.synthesized('table'))],
-      idParts: [RawExpr(token)],
-    );
+    final def = LuaFuncBuilder.create('ipairs')
+    .arg('t', StaticType.table)
+    .returns(typeKVIPair)
+    .exec(call: ipairs);
 
-    defGlobal(LuaObject.func('ipairs', defIPairs, ipairs)).doc = LuaDoc(
+    defGlobal(def).doc = LuaDoc(
       category: catRuntime,
       html: '''
       Enumerates over a lua table and returns a <code>{index, value}</code>
@@ -413,15 +418,12 @@ print(f(7)) -- prints 13
         });
     }
 
-    final token = Token.synthesized('pairs');
-    final defPairs = FuncExpr.named(
-      token,
-      body: [],
-      args: [DeclArg(Token.synthesized('table'))],
-      idParts: [RawExpr(token)],
-    );
+    final def = LuaFuncBuilder.create('pairs')
+    .arg('t', StaticType.table)
+    .returns(typeKVPair)
+    .exec(call: pairs);
 
-    defGlobal(LuaObject.func('pairs', defPairs, pairs)).doc = LuaDoc(
+    defGlobal(def).doc = LuaDoc(
       category: catRuntime,
       html: '''
       Enumerates over a lua table and returns a <code>{key, value}</code>
@@ -472,8 +474,9 @@ print(f(7)) -- prints 13
 
     final defNext =
       LuaFuncBuilder.create('next')
-      .arg('table')
-      .option('key')
+      .arg('table', StaticType.table)
+      .option('key', typeNonNullAny)
+      .returns(typeKVPair)
       .exec(call: next);
 
     defGlobal(defNext).doc = LuaDoc(
@@ -494,9 +497,9 @@ print(f(7)) -- prints 13
     defGlobal(
       LuaObject.tableFrom('table', [
         LuaFuncBuilder.create('insert')
-          .arg('t')
-          .arg('position')
-          .option('value')
+          .arg('t', StaticType.table)
+          .arg('position', StaticType.integer)
+          .option('value', StaticType.any)
           .exec(
             call: () {
               LuaObject? tableData = findVar('t');
@@ -539,22 +542,23 @@ print(f(7)) -- prints 13
           If only two arguments are given, then the second argument becomes <code>value</code>
           and the <code>position</code> is determined to be the front of the table <code>t</code>.<br/>
           This is convenient to write stacks in lua.
-<pre><code class="language-lua">local t = {}
-table.insert(t, 1, "foo")
--- is the same as
-table.insert(t, "foo")
-</code></pre>
-                ''',
+          <pre><code class="language-lua">local t = {}
+          table.insert(t, 1, "foo")
+          -- is the same as
+          table.insert(t, "foo")
+          </code></pre>
+          ''',
         ),
         LuaFuncBuilder.create('remove')
-          .arg('tableData')
-          .arg('position')
+          .arg('t', StaticType.table)
+          .arg('position', StaticType.integer)
+          .returns(StaticType.any)
           .exec(
             call: () {
-              LuaObject? tableData = findVar('tableData');
+              LuaObject? tableData = findVar('t');
 
               if ((tableData?.isNil ?? true) || tableData!.isNotTable) {
-                throw 'Expected table argument "tableData" for function.';
+                throw 'Expected table argument "t" for function.';
               }
 
               int? position = findVar('value')?.valueAsInt();
@@ -578,14 +582,6 @@ table.insert(t, "foo")
   }
 
   void initStdPrint({StdPrintCallback? impl}) {
-    final token = Token.synthesized('print');
-    final defPrint = FuncExpr.named(
-      token,
-      body: [],
-      args: [DeclArg(Token.synthesized('...', type: TokenType.kSpread))],
-      idParts: [RawExpr(token)],
-    );
-
     exec() {
       tostring(LuaObject e) {
         final mm = e.readMetatable('__tostring')?.as<LuaObject>();
@@ -598,7 +594,14 @@ table.insert(t, "foo")
       impl?.call(findVarArgs()?.map(tostring).join(' ') ?? '');
     }
 
-    defGlobal(LuaObject.func('print', defPrint, exec)).doc = LuaDoc(
+    final defPrint =
+      LuaFuncBuilder
+      .create('print')
+      .varargs()
+      .returns(StaticType.string)
+      .exec(call: exec);
+
+    defGlobal(defPrint).doc = LuaDoc(
       category: catRuntime,
       html: '''
           Converts a lua object to a string and then
@@ -614,7 +617,8 @@ table.insert(t, "foo")
         LuaObject.table('math', {
             'abs':
                 LuaFuncBuilder.create('abs')
-                    .arg('x')
+                    .arg('x', StaticType.number)
+                    .returns(StaticType.number)
                     .exec(
                       call: () {
                         final x = findVar('x')?.valueAs<num>();
@@ -629,7 +633,8 @@ table.insert(t, "foo")
                   ),
             'acos':
                 LuaFuncBuilder.create('acos')
-                    .arg('x')
+                    .arg('x', StaticType.number)
+                    .returns(StaticType.number)
                     .exec(
                       call: () {
                         final x = findVar('x')?.valueAs<num>();
@@ -645,7 +650,8 @@ table.insert(t, "foo")
                   ),
             'asin':
                 LuaFuncBuilder.create('asin')
-                    .arg('x')
+                    .arg('x', StaticType.number)
+                    .returns(StaticType.number)
                     .exec(
                       call: () {
                         final x = findVar('x')?.valueAs<num>();
@@ -661,7 +667,8 @@ table.insert(t, "foo")
                   ),
             'atan':
                 LuaFuncBuilder.create('atan')
-                    .arg('x')
+                    .arg('x', StaticType.number)
+                    .returns(StaticType.number)
                     .exec(
                       call: () {
                         final x = findVar('x')?.valueAs<num>();
@@ -677,8 +684,9 @@ table.insert(t, "foo")
                   ),
             'atan2':
                 LuaFuncBuilder.create('atan2')
-                    .arg('y')
-                    .arg('x')
+                    .arg('y', StaticType.number)
+                    .arg('x', StaticType.number)
+                    .returns(StaticType.number)
                     .exec(
                       call: () {
                         final y = findVar('y')?.valueAs<num>();
@@ -702,7 +710,8 @@ table.insert(t, "foo")
                   ),
             'ceil':
                 LuaFuncBuilder.create('ceil')
-                    .arg('x')
+                    .arg('x', StaticType.number)
+                    .returns(StaticType.integer)
                     .exec(
                       call: () {
                         final x = findVar('x')?.valueAs<num>();
@@ -718,7 +727,8 @@ table.insert(t, "foo")
                   ),
             'cos':
                 LuaFuncBuilder.create('cos')
-                    .arg('x')
+                    .arg('x', StaticType.number)
+                    .returns(StaticType.number)
                     .exec(
                       call: () {
                         final x = findVar('x')?.valueAs<num>();
@@ -733,7 +743,8 @@ table.insert(t, "foo")
                   ),
             'sin':
                 LuaFuncBuilder.create('sin')
-                    .arg('x')
+                    .arg('x',StaticType.number)
+                    .returns(StaticType.number)
                     .exec(
                       call: () {
                         final x = findVar('x')?.valueAs<num>();
@@ -748,7 +759,8 @@ table.insert(t, "foo")
                   ),
             'tan':
                 LuaFuncBuilder.create('tan')
-                    .arg('x')
+                    .arg('x', StaticType.number)
+                    .returns(StaticType.number)
                     .exec(
                       call: () {
                         final x = findVar('x')?.valueAs<num>();
@@ -763,7 +775,8 @@ table.insert(t, "foo")
                   ),
             'cosh':
                 LuaFuncBuilder.create('cosh')
-                    .arg('x')
+                    .arg('x', StaticType.number)
+                    .returns(StaticType.number)
                     .exec(
                       call: () {
                         final x = findVar('x')?.valueAs<num>();
@@ -778,7 +791,8 @@ table.insert(t, "foo")
                   ),
             'sinh':
                 LuaFuncBuilder.create('sinh')
-                    .arg('x')
+                    .arg('x', StaticType.number)
+                    .returns(StaticType.number)
                     .exec(
                       call: () {
                         final x = findVar('x')?.valueAs<num>();
@@ -793,7 +807,8 @@ table.insert(t, "foo")
                   ),
             'tanh':
                 LuaFuncBuilder.create('tanh')
-                    .arg('x')
+                    .arg('x', StaticType.number)
+                    .returns(StaticType.number)
                     .exec(
                       call: () {
                         final x = findVar('x')?.valueAs<num>();
@@ -810,7 +825,8 @@ table.insert(t, "foo")
                   ),
             'deg':
                 LuaFuncBuilder.create('deg')
-                    .arg('x')
+                    .arg('x', StaticType.number)
+                    .returns(StaticType.number)
                     .exec(
                       call: () {
                         final x = findVar('x')?.valueAs<num>();
@@ -826,7 +842,8 @@ table.insert(t, "foo")
                   ),
             'rad':
                 LuaFuncBuilder.create('rad')
-                    .arg('x')
+                    .arg('x', StaticType.number)
+                    .returns(StaticType.number)
                     .exec(
                       call: () {
                         final x = findVar('x')?.valueAs<num>();
@@ -842,7 +859,8 @@ table.insert(t, "foo")
                   ),
             'exp':
                 LuaFuncBuilder.create('exp')
-                    .arg('x')
+                    .arg('x', StaticType.number)
+                    .returns(StaticType.number)
                     .exec(
                       call: () {
                         final x = findVar('x')?.valueAs<num>();
@@ -855,7 +873,8 @@ table.insert(t, "foo")
                   ..doc = LuaDoc(html: 'Returns the value <code>e^x</code>.'),
             'floor':
                 LuaFuncBuilder.create('floor')
-                    .arg('x')
+                    .arg('x', StaticType.number)
+                    .returns(StaticType.integer)
                     .exec(
                       call: () {
                         final x = findVar('x')?.valueAs<num>();
@@ -871,8 +890,9 @@ table.insert(t, "foo")
                   ),
             'fmod':
                 LuaFuncBuilder.create('fmod')
-                    .arg('x')
-                    .arg('y')
+                    .arg('x', StaticType.number)
+                    .arg('y', StaticType.number)
+                    .returns(StaticType.integer)
                     .exec(
                       call: () {
                         final x = findVar('x')?.valueAs<num>();
@@ -891,13 +911,14 @@ table.insert(t, "foo")
                       },
                     )
                   ..doc = LuaDoc(
-                    html: '''Returns the remainder of the division of 
+                    html: '''Returns the remainder of the division of
                         <code>x</code> by <code>y</code> that rounds the quotient towards zero.''',
                   ),
             'ldexp':
                 LuaFuncBuilder.create('ldexp')
-                    .arg('m')
-                    .arg('n')
+                    .arg('m', StaticType.number)
+                    .arg('n', StaticType.number)
+                    .returns(StaticType.number)
                     .exec(
                       call: () {
                         final m = findVar('m')?.valueAs<num>();
@@ -913,7 +934,8 @@ table.insert(t, "foo")
                   ..doc = LuaDoc(html: 'Returns <code>m*2e</code>.'),
             'frexp':
                 LuaFuncBuilder.create('frexp')
-                    .arg('x')
+                    .arg('x', StaticType.number)
+                    .returns(StaticType.tuple([StaticType.integer, StaticType.number]))
                     .exec(
                       call: () {
                         final x = findVar('x')?.valueAs<num>();
@@ -952,7 +974,8 @@ table.insert(t, "foo")
                   ),
             'log':
                 LuaFuncBuilder.create('log')
-                    .arg('x')
+                    .arg('x', StaticType.number)
+                    .returns(StaticType.number)
                     .exec(
                       call: () {
                         final x = findVar('x')?.valueAs<num>();
@@ -968,7 +991,8 @@ table.insert(t, "foo")
                   ),
             'log10':
                 LuaFuncBuilder.create('log10')
-                    .arg('x')
+                    .arg('x', StaticType.number)
+                    .returns(StaticType.number)
                     .exec(
                       call: () {
                         final x = findVar('x')?.valueAs<num>();
@@ -984,8 +1008,9 @@ table.insert(t, "foo")
                   ),
             'pow':
                 LuaFuncBuilder.create('pow')
-                    .arg('x')
-                    .arg('y')
+                    .arg('x', StaticType.number)
+                    .arg('y', StaticType.number)
+                    .returns(StaticType.number)
                     .exec(
                       call: () {
                         final x = findVar('x')?.valueAs<num>();
@@ -1004,7 +1029,8 @@ table.insert(t, "foo")
                   ..doc = LuaDoc(html: 'Returns <code>x^y</code>.'),
             'sqrt':
                 LuaFuncBuilder.create('sqrt')
-                    .arg('x')
+                    .arg('x', StaticType.number)
+                    .returns(StaticType.number)
                     .exec(
                       call: () {
                         final x = findVar('x')?.valueAs<num>();
@@ -1019,8 +1045,9 @@ table.insert(t, "foo")
                   ),
             'max':
                 LuaFuncBuilder.create('max')
-                    .arg('x')
-                    .varargs()
+                    .arg('x',StaticType.number)
+                    .varargs(StaticType.number)
+                    .returns(StaticType.number)
                     .exec(
                       call: () {
                         final x = findVar('x')?.valueAs<num>();
@@ -1047,8 +1074,9 @@ table.insert(t, "foo")
                   ),
             'min':
                 LuaFuncBuilder.create('min')
-                    .arg('x')
-                    .varargs()
+                    .arg('x', StaticType.number)
+                    .varargs(StaticType.number)
+                    .returns(StaticType.number)
                     .exec(
                       call: () {
                         final x = findVar('x')?.valueAs<num>();
@@ -1075,7 +1103,8 @@ table.insert(t, "foo")
                   ),
             'randomseed':
                 LuaFuncBuilder.create('randomseed')
-                    .arg('x')
+                    .arg('x', StaticType.number)
+                    .returns(StaticType.number)
                     .exec(
                       call: () {
                         final x = findVar('x')?.valueAs<num>();
@@ -1092,8 +1121,9 @@ table.insert(t, "foo")
                   ),
             'random':
                 LuaFuncBuilder.create('random')
-                    .arg('m')
-                    .arg('n')
+                    .option('m', StaticType.number)
+                    .option('n', StaticType.number)
+                    .returns(StaticType.or(StaticType.number, StaticType.integer))
                     .exec(
                       call: () {
                         final m = findVar('m')?.valueAs<num>()?.toInt();
@@ -1150,7 +1180,8 @@ table.insert(t, "foo")
     coroutineImpls = impl;
     final defCoroutine = LuaObject.tableFrom('coroutine', [
       LuaFuncBuilder.create('create')
-          .arg('fn')
+          .arg('fn', StaticType.function())
+          .returns(StaticType.thread)
           .exec(
             call: () {
               final fn = findVar('fn');
@@ -1174,8 +1205,9 @@ table.insert(t, "foo")
           ''',
         ),
       LuaFuncBuilder.create('resume')
-          .arg('co')
+          .arg('co', StaticType.thread)
           .varargs()
+          .returns(StaticType.any)
           .exec(
             call: () {
               final co = findVar('co');
@@ -1194,7 +1226,10 @@ table.insert(t, "foo")
           It returns the status of operation and optional other return values.
           ''',
         ),
-      LuaFuncBuilder.create('yield').varargs().exec(
+      LuaFuncBuilder.create('yield')
+      .varargs()
+      .returns(StaticType.any)
+      .exec(
           call: () {
             final vs = findVarArgs();
             return impl.onCoroutineYield.call(vs ?? []);
@@ -1207,7 +1242,8 @@ table.insert(t, "foo")
           ''',
         ),
       LuaFuncBuilder.create('status')
-          .arg('co')
+          .arg('co', StaticType.thread)
+          .returns(StaticType.string)
           .exec(
             call: () {
               final co = findVar('co');
@@ -1263,7 +1299,10 @@ table.insert(t, "foo")
     }
 
     defGlobal(
-      LuaFuncBuilder.create('pcall').arg('fn').exec(call: pcall),
+      LuaFuncBuilder.create('pcall')
+      .arg('fn', StaticType.function([], StaticType.any))
+      .returns(typePCallResults)
+      .exec(call: pcall),
     ).doc = LuaDoc(
       category: catRuntime,
       html: '''
@@ -1275,7 +1314,11 @@ table.insert(t, "foo")
     );
 
     defGlobal(
-      LuaFuncBuilder.create('xpcall').arg('fn').exec(call: pcall),
+      LuaFuncBuilder
+      .create('xpcall')
+      .arg('fn', StaticType.function([], StaticType.any))
+      .returns(typePCallResults)
+      .exec(call: pcall),
     ).doc = LuaDoc(
       category: catRuntime,
       html: '''
@@ -1313,8 +1356,9 @@ table.insert(t, "foo")
     defGlobal(
       LuaFuncBuilder
       .create('tonumber')
-      .arg('v')
-      .option('base')
+      .arg('v', StaticType.string)
+      .option('base', StaticType.integer)
+      .returns(StaticType.or(StaticType.number, StaticType.nil))
       .exec(call: tonumber),
     ).doc = LuaDoc(
       category: catRuntime,
