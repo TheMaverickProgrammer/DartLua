@@ -381,30 +381,7 @@ class FuncExpr extends MathExpr {
     if(!withType) return '';
 
     render(StaticType t) {
-      final String? tip = tips?[t];
-      if(tip == null) {
-        String out;
-        if(t.meta == StaticTypeMeta.tuple) {
-          out = t.args.map((e) => render(e)).join(', ');
-          return '<span class="arg">($out)</span>';
-        } else if(t.meta == StaticTypeMeta.and) {
-          out = t.args.map((e) => render(e)).join(' } ');
-          return '<span class="arg">$out</span>';
-        } if(t.meta == StaticTypeMeta.and) {
-          out = t.args.map((e) => render(e)).join(' & ');
-          return '<span class="arg">$out</span>';
-        } if(t.meta == StaticTypeMeta.list) {
-          out = t.args.map((e) => render(e)).join();
-          return '<span class="arg">[]$out</span>';
-        } if(t.meta == StaticTypeMeta.not) {
-          out = t.args.map((e) => render(e)).join();
-          return '<span class="arg">¬$out</span>';
-        }
-        // else
-        return '<span class="arg-type">$t</span>';
-      } else {
-        return '<span class="arg-type" data-tooltip="$tip">$t</span>';
-      }
+      return t.html(tips);
     }
 
     return ' &rarr; ${render(returnType)}</span>';

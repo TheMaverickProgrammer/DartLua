@@ -105,6 +105,33 @@ final class StaticType {
   StaticType.or(StaticType a, StaticType b): this('$a | $b', [a, b], StaticTypeMeta.or);
   StaticType.not(StaticType a): this('¬$a', [a], StaticTypeMeta.not);
   StaticType.tuple(List<StaticType> ts) : this('(${ts.join(', ')})', ts, StaticTypeMeta.tuple);
+
+  String html(StaticTypeTips? tips) {
+    final String? tip = tips?[this];
+      if(tip == null) {
+        String out;
+        if(meta == StaticTypeMeta.tuple) {
+          out = args.map((e) => e.html(tips)).join(', ');
+          return '<span class="arg">($out)</span>';
+        } else if(meta == StaticTypeMeta.and) {
+          out = args.map((e) => e.html(tips)).join(' } ');
+          return '<span class="arg">$out</span>';
+        } if(meta == StaticTypeMeta.and) {
+          out = args.map((e) => e.html(tips)).join(' & ');
+          return '<span class="arg">$out</span>';
+        } if(meta == StaticTypeMeta.list) {
+          out = args.map((e) => e.html(tips)).join();
+          return '<span class="arg">[]$out</span>';
+        } if(meta == StaticTypeMeta.not) {
+          out = args.map((e) => e.html(tips)).join();
+          return '<span class="arg">¬$out</span>';
+        }
+        // else
+        return '<span class="arg-type">$this</span>';
+      } else {
+        return '<span class="arg-type" data-tooltip="$tip">$this</span>';
+      }
+  }
 }
 
 /// Map StaticTypes to additional tool tip information
@@ -305,6 +332,12 @@ class LuaObject {
   /// Can be used for optimization and reporting unused variables.
   int uses = 0;
 
+  /// A programmer may assign this lua object an expected type
+  /// which the semantic pass must test. If no type is provided
+  /// via [staticType] then it's [StaticType.any] which is the default
+  /// Lua behavior.
+  StaticType? _expectedType;
+
   /// A reference object to a [LuaObjectNoSemantics] type
   /// should be treated transitively as a [LuaObjectNoSemantics] type.
   bool get skipSemanitcs =>
@@ -470,21 +503,12 @@ class LuaObject {
     };
   }
 
-  /// Returns the lua equivalent static type
-  /// information.
-  StaticType get staticTypeInfo {
-    if (isTable) return StaticType.table;
-    if (isFunc) return funcDef!.staticTypeInfo;
-    if (isThread) return StaticType.thread;
-    return switch (deref().value) {
-      null => StaticType.nil,
-      final int _ => StaticType.integer,
-      final double _ => StaticType.double,
-      final bool _ => StaticType.boolean,
-      final String _ => StaticType.string,
-      final Object _ => StaticType.any,
-    };
-  }
+  /// Assign to this object static type information.
+  /// This information will be used in semantic passes, if included.
+  void staticType(StaticType t) => _expectedType = t;
+
+  /// Returns the static type information assigned to this object.
+  StaticType get staticTypeInfo => _expectedType ?? StaticType.any;
 
   /// Returns the arity of this object.
   /// For lua table length, see [tableSize];

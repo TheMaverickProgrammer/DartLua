@@ -354,7 +354,7 @@ class LuaAutoDoc {
       header +=
           '''
           <h3 class="lua-table">
-          <a href="#$anchor">$title</a>: <b>table$attr</b>
+          <a href="#$anchor">$title</a> table$attr
           </h3>
           ''';
 
@@ -393,7 +393,7 @@ class LuaAutoDoc {
             '''
             <h3 class="lua-func">
               <a href="#$anchor">${def.id}</a>
-              <div class="lua-func-sig">$args$ret</div>
+              <div class="lua-type">$args$ret</div>
             </h3>
             ''';
         header += '</span>';
@@ -413,13 +413,13 @@ class LuaAutoDoc {
       if(!showTypes) {
         typeInfo = '';
       } else {
-        final t = luaObj.staticTypeInfo.fqn;
-        final a = _anchors[t];
+        final t = luaObj.staticTypeInfo;
+        final a = _anchors[t.fqn];
 
         if(a == null) {
-          typeInfo = ': $t';
+          typeInfo = t.html(typeTips);
         } else {
-          typeInfo = ': <a href="$a">$t</a>';
+          typeInfo = '<a href="$a">${t.html(typeTips)}</a>';
         }
       }
 
@@ -429,7 +429,8 @@ class LuaAutoDoc {
           <span>
             <a id="$anchor"></a>
             <h3 class="lua-field">
-              <a href="#$anchor" data-tooltip="$typeInfo">$dot$title$attr$typeInfo</a>
+              <a href="#$anchor">$dot$title$attr</a>
+              <div class="lua-type">$typeInfo</div>
             </h3>
           </span>
           ''';
