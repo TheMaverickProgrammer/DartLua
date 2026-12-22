@@ -54,6 +54,9 @@ class LuaAutoDoc {
   /// The title which will appear on the webpage.
   final String title;
 
+  /// The optional logo path to use while rendering the doc.
+  final String? logo;
+
   /// The optional version text will appear next to the title.
   final String? version;
 
@@ -93,6 +96,7 @@ class LuaAutoDoc {
   /// tags with their corresponding contents.
   LuaAutoDoc(
     this.title, {
+    this.logo,
     this.version,
     this.dateTimeFormat,
     this.showSidebarIndex = false,
@@ -134,6 +138,11 @@ class LuaAutoDoc {
   }
 
   String header(String name) {
+    final String logoHtml = switch(logo) {
+      null => '',
+      final String s => '<img src="$s" class="logo"></img>'
+    };
+
     final String btnMenu = switch(showSidebarIndex) {
       true => '''
               <button class="menu-toggle" onclick="document.body.classList.toggle('menu-open')">
@@ -155,6 +164,7 @@ class LuaAutoDoc {
             <a class="header-name" href="#">$title</a>
             ${version != null? '<span class="header-version">$version</span>' : ''}
             ${dateTimeFormat != null? '<span class="header-datetime">Generated $fmtdate</span>': ''}
+            $logoHtml
           </header>
           ''';
   }
@@ -253,6 +263,11 @@ class LuaAutoDoc {
   ///
   /// The file will be generated at "[outDir]/index.html".
   void generateDocs(BaseRuntime runtime, {required String outDir}) {
+    byCategory(a, b) {
+      final String aCat = a.value.doc!.category;
+      final String bCat = a.value.doc!.category;
+      return aCat.compareTo(bCat);
+    }
     /// Sorts content alphabetically.
     final sortedIndex =
         runtime.global.vars.entries
@@ -261,8 +276,13 @@ class LuaAutoDoc {
               // Otherwise docs produce cycles that mess up the html output.
               (e) => ![runtime.globalEnv, runtime.globalG].contains(e.value),
             )
-            .toList()
-          ..sort((a, b) => a.key.compareTo(b.key));
+            .where((e) => e.value.doc?.category != null)
+            .toList()..sort(byCategory);
+
+    print('Sorted list:');
+    for(final e in sortedIndex) {
+      print(e.key);
+    }
 
     final SidebarContent sidebar = {};
     final SidebarDetails api = sidebar.putIfAbsent('API Reference', () => {});
@@ -281,7 +301,7 @@ class LuaAutoDoc {
           typeTips: typeTips
         );
 
-      final String k = value.doc?.category ?? 'Uncategorized';
+      final String k = value.doc?.category ?? 'Other';
       if (!api.containsKey(k)) {
         api[k] = [];
       }
@@ -342,6 +362,8 @@ class LuaAutoDoc {
 
     String content = '';
     String header = '';
+    bool newSection = false;
+
     final String attr = switch(luaObj.attr) {
       final String s => ' <$s> ',
       _ => '',
@@ -349,7 +371,12 @@ class LuaAutoDoc {
 
     if (luaObj.skipSemanitcs || (luaObj.isTable && luaObj.isNotFunc)) {
       final String anchor = pushPath(title);
-      header += '<section class="definition">';
+
+      if(_anchorPath.length == 1) {
+        header += '<section class="lua-def">';
+        newSection = true;
+      }
+
       header += '<a id="$anchor"></a>';
       header +=
           '''
@@ -358,7 +385,7 @@ class LuaAutoDoc {
           </h3>
           ''';
 
-      content += '<ul>';
+      content += '<ul class="lua-entries">';
       final entries = luaObj.fields?.entries ?? {};
       for (var MapEntry(:key, :value) in entries) {
         final String valueStr = switch (value) {
@@ -379,6 +406,9 @@ class LuaAutoDoc {
       }
       content += '</ul>';
       popPath();
+      if(newSection) {
+        header += '</section>';
+      }
     } else if (luaObj.isFunc) {
       if (luaObj.funcDef != null) {
         final String anchor = pushPath(title);
@@ -462,6 +492,6 @@ class LuaAutoDoc {
       content = '<div>$content</div>';
     }
 
-    return '$header$content</section>';
+    return '$header$content';
   }
 }

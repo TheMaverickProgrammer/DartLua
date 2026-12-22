@@ -33,6 +33,13 @@ html {
   background-color: #F8F8F8 ;
 }
 
+header img.logo {
+  margin-left: auto;
+  height: 100%;
+  width: auto;
+  max-width: 200px;
+}
+
 :root {
   --bg: #FFF;
   --sidebar: #FFF;
@@ -121,6 +128,15 @@ h1, h2, h3, h4, h5, .version-info {
   padding: 0 24px;
   background: var(--sidebar);
   border-bottom: 1px solid var(--border);
+}
+
+section {
+  background-color: var(--bg);
+  padding-top: 20px;
+  position: sticky;
+  top: 15px;
+  z-index: 0;
+  scroll-margin-top: 130px;
 }
 
 body:not(:has(#sidebar)) .header {
