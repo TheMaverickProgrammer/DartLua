@@ -51,6 +51,11 @@ class LuaAutoDoc {
   /// The optional version text will appear next to the title.
   final String? version;
 
+  /// Optional callback to wrap the <main> element [String] contents.
+  /// This way you can prepend or append other HTML elements
+  /// without breaking the document structure.
+  final String Function(String)? wrapMainHtml;
+
   /// Optional date time of document generation.
   /// If this is set, datetime will appear in the html output
   /// formatted using the intl package DateFormat specification:
@@ -95,6 +100,7 @@ class LuaAutoDoc {
     this.css = prism.css,
     this.showStaticTypeInfo = false,
     this.typeTips,
+    this.wrapMainHtml,
   });
 
   String head(String title) {
@@ -179,9 +185,14 @@ class LuaAutoDoc {
           ''';
   }
 
+  /// Sidebar group content IS sorted alphabetically.
   String makeSidebarGroup(String heading, SidebarDetails content) {
-    final String details =
-      content.entries.map((e) => makeSidebarDetails(e.key, e.value)).join('\n');
+    final List entries = content.entries.toList();
+
+    // Sort sidebar content by name alphabetically.
+    entries.sort((a, b) => a.key.compareTo(b.key));
+
+    final details = entries.map((e) => makeSidebarDetails(e.key, e.value)).join('\n');
 
       return '''
             <div class="nav-group">
@@ -191,9 +202,12 @@ class LuaAutoDoc {
             ''';
     }
 
+  /// Sidebar groups are not sorted alphabetically.
+  /// They should be placed exactly how the user can best
+  /// find resources.
   String sidebar(SidebarContent groups) {
-    final String navgroups =
-      groups.entries.map((e) => makeSidebarGroup(e.key, e.value)).join('\n');
+    final List entries = groups.entries.toList();
+    final navgroups = entries.map((e) => makeSidebarGroup(e.key, e.value)).join('\n');
 
     return '''
           <div class="backdrop" onclick="document.body.classList.remove('menu-open')"></div>
@@ -209,6 +223,7 @@ class LuaAutoDoc {
   }
 
   String mainContent(String body) {
+    body = wrapMainHtml?.call(body) ?? body;
     return '''
           <main class="content">
             <div class="breadcrumbs"></div>
@@ -259,11 +274,6 @@ class LuaAutoDoc {
   ///
   /// The file will be generated at "[outDir]/index.html".
   void generateDocs(BaseRuntime runtime, {required String outDir}) {
-    byCategory(MapEntry<String, LuaObject> a, MapEntry<String, LuaObject>b) {
-      final String aCat = a.value.doc!.category!;
-      final String bCat = b.value.doc!.category!;
-      return aCat.compareTo(bCat);
-    }
     /// Sorts content alphabetically.
     final sortedIndex =
         [...runtime.global.vars.entries
@@ -273,7 +283,7 @@ class LuaAutoDoc {
               (e) => ![runtime.globalEnv, runtime.globalG].contains(e.value),
             )
             .where((e) => e.value.doc?.category != null)
-        ]..sort(byCategory);
+        ]..sort((a, b) => a.key.compareTo(b.key));
 
     final SidebarContent sidebar = {};
     final SidebarDetails api = sidebar.putIfAbsent('API Reference', () => {});
@@ -386,7 +396,10 @@ class LuaAutoDoc {
           ''';
 
       content += '<ul class="lua-entries">';
-      final entries = luaObj.fields?.entries ?? {};
+      final entries = luaObj.fields?.entries.toList() ?? [];
+
+      // Sort entries alphabetically.
+      entries.sort((a, b) => a.key.toString().compareTo(b.key.toString()));
 
       giveHeader(String id, String content) {
         final String anchor = pushPath(id);
