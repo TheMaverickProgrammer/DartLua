@@ -26,6 +26,7 @@ enum StaticTypeMeta {
   not,
   varargs;
 
+  // TODO: Turn meta into a class so we can specify list arity.
   int get arity => switch(this) {
     or || and => 2,
     _ => 1,
@@ -105,10 +106,12 @@ final class StaticType {
 
   const StaticType.enums(String name): this(name, const [], StaticTypeMeta.none, 'enum');
   const StaticType.klass(String name): this(name, const [], StaticTypeMeta.none, 'class');
+  const StaticType.namespace(String name): this(name, const [], StaticTypeMeta.none, 'namespace');
 
   StaticType.toClass(StaticType from): this(from.id, from.args, from.meta, 'class');
   StaticType.toStruct(StaticType from): this(from.id, from.args, from.meta, 'struct');
   StaticType.toData(StaticType from): this(from.id, from.args, from.meta, 'data');
+  StaticType.toNamespace(StaticType from): this(from.id, from.args, from.meta, 'namespace');
 
   StaticType.function(
     [List<StaticType> args = const [], StaticType ret = StaticType.any]):
@@ -125,6 +128,7 @@ final class StaticType {
   StaticType.not(StaticType a): this('¬$a', [a], StaticTypeMeta.not);
   StaticType.tuple(List<StaticType> ts) : this('(${ts.join(', ')})', ts, StaticTypeMeta.tuple);
 
+  /// Visit static types and transform them to renderable html.
   String html(StaticTypeTips? tips) {
     final String tip = switch(tips?[this]) {
       null => '',
@@ -142,12 +146,17 @@ final class StaticType {
       // List length is encoded as a static type argument
       // So we must drop it.
       final a = [...args];
-      if(a.isNotEmpty) { a.removeLast(); }
+
+      final String arity;
+      if(a.isNotEmpty) { arity = a.removeLast().toString(); }
+      else { arity = ''; }
+
       out = a.map((e) => e.html(tips)).join();
       if(a.length > 1 || a.first.meta.arity > 1) {
         out = '($out)';
       }
-      out = '[]$out';
+
+      out = '[$arity]$out';
     } else if(meta == StaticTypeMeta.not) {
       out = args.map((e) => e.html(tips)).join();
       if(args.length > 1 || args.first.meta.arity > 1) {

@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'package:puredartlua/docs/utils.dart';
 import 'package:puredartlua/lua/visitors/runtime/luaobject.dart';
 import 'package:puredartlua/lua/visitors/runtime/base.dart';
 
@@ -346,12 +347,12 @@ mixin Std on BaseRuntime {
       The runtime resolves the lua script identified by <code>path</code>, executes,
       and returns any values. This enables passing lua objects
       between files.
-      <pre>
-        <code class="language-lua">local f = require('fibonacci.lua')
-        print(f(7)) -- prints 13
-        </code>
-      </pre>
-      ''',
+      ${codeblock('''
+                  local f = require('fibonacci.lua')
+                  print(f(7)) -- prints 13
+                  '''
+      )}
+      '''
     );
   }
 
@@ -489,11 +490,11 @@ mixin Std on BaseRuntime {
       category: catRuntime,
       html: '''
       The <code>next</code> retrieves the next key-value pair in <code>table</code>.
-      </br>
+      </br><br/>
       When called with <code>nil</code> as the key, it returns the first key-value pair.
-      </br>
+      </br><br/>
       When called with a specific key, it returns the next pair in an arbitrary order.
-      </br>
+      </br><br/>
       If no more pairs exist, it returns <code>nil</code>.
       ''',
     );
@@ -548,11 +549,13 @@ mixin Std on BaseRuntime {
           If only two arguments are given, then the second argument becomes <code>value</code>
           and the <code>position</code> is determined to be the front of the table <code>t</code>.<br/>
           This is convenient to write stacks in lua.
-          <pre><code class="language-lua">local t = {}
-          table.insert(t, 1, "foo")
-          -- is the same as
-          table.insert(t, "foo")
-          </code></pre>
+          ${codeblock('''
+                      local t = {}
+                      table.insert(t, 1, "foo")
+                      -- is the same as
+                      table.insert(t, "foo")
+                      '''
+          )}
           ''',
         ),
         LuaFuncBuilder.create('remove')
@@ -578,8 +581,10 @@ mixin Std on BaseRuntime {
           ),
         ],
       ),
-    ).doc = LuaDoc(
-      category: catRuntime,
+    )
+    .staticType(StaticType.namespace('table'))
+    .doc = LuaDoc(
+      category: catModules,
       html: '''
       Tables are to lua what classes are to other modern programming languages.<br/>
       They can also be used as lists.
@@ -603,7 +608,7 @@ mixin Std on BaseRuntime {
     final defPrint =
       LuaFuncBuilder
       .create('print')
-      .varargs()
+      .varargs(StaticType.any)
       .returns(StaticType.string)
       .exec(call: exec);
 
@@ -620,555 +625,530 @@ mixin Std on BaseRuntime {
     math.Random rand = math.Random();
 
     final defMath =
-        LuaObject.table('math', {
-            'abs':
-                LuaFuncBuilder.create('abs')
-                    .arg('x', StaticType.number)
-                    .returns(StaticType.number)
-                    .exec(
-                      call: () {
-                        final x = findVar('x')?.valueAs<num>();
-                        if (x == null) {
-                          throw 'Expected number argument for "x".';
-                        }
-                        return x.abs();
-                      },
-                    )
-                  ..doc = LuaDoc(
-                    html: 'Returns the absolute value of <code>x</code>.',
-                  ),
-            'acos':
-                LuaFuncBuilder.create('acos')
-                    .arg('x', StaticType.number)
-                    .returns(StaticType.number)
-                    .exec(
-                      call: () {
-                        final x = findVar('x')?.valueAs<num>();
-                        if (x == null) {
-                          throw 'Expected number argument for "x".';
-                        }
-                        return math.acos(x);
-                      },
-                    )
-                  ..doc = LuaDoc(
-                    html:
-                        'Returns the arc cosine of <code>x</code> (in radians).',
-                  ),
-            'asin':
-                LuaFuncBuilder.create('asin')
-                    .arg('x', StaticType.number)
-                    .returns(StaticType.number)
-                    .exec(
-                      call: () {
-                        final x = findVar('x')?.valueAs<num>();
-                        if (x == null) {
-                          throw 'Expected number argument for "x".';
-                        }
-                        return math.asin(x);
-                      },
-                    )
-                  ..doc = LuaDoc(
-                    html:
-                        'Returns the arc sine of <code>x</code> (in radians).',
-                  ),
-            'atan':
-                LuaFuncBuilder.create('atan')
-                    .arg('x', StaticType.number)
-                    .returns(StaticType.number)
-                    .exec(
-                      call: () {
-                        final x = findVar('x')?.valueAs<num>();
-                        if (x == null) {
-                          throw 'Expected number argument for "x".';
-                        }
-                        return math.atan(x);
-                      },
-                    )
-                  ..doc = LuaDoc(
-                    html:
-                        'Returns the arc tangent of <code>x</code> (in radians).',
-                  ),
-            'atan2':
-                LuaFuncBuilder.create('atan2')
-                    .arg('y', StaticType.number)
-                    .arg('x', StaticType.number)
-                    .returns(StaticType.number)
-                    .exec(
-                      call: () {
-                        final y = findVar('y')?.valueAs<num>();
-                        if (y == null) {
-                          throw 'Expected number argument for "y".';
-                        }
+    LuaObject.tableFrom('math', [
+      LuaFuncBuilder.create('abs')
+          .arg('x', StaticType.number)
+          .returns(StaticType.number)
+          .exec(
+            call: () {
+              final x = findVar('x')?.valueAs<num>();
+              if (x == null) {
+                throw 'Expected number argument for "x".';
+              }
+              return x.abs();
+            },
+          )
+        ..doc = LuaDoc(
+          html: 'Returns the absolute value of <code>x</code>.',
+        ),
+      LuaFuncBuilder.create('acos')
+          .arg('x', StaticType.number)
+          .returns(StaticType.number)
+          .exec(
+            call: () {
+              final x = findVar('x')?.valueAs<num>();
+              if (x == null) {
+                throw 'Expected number argument for "x".';
+              }
+              return math.acos(x);
+            },
+          )
+        ..doc = LuaDoc(
+          html:
+              'Returns the arc cosine of <code>x</code> (in radians).',
+        ),
+      LuaFuncBuilder.create('asin')
+          .arg('x', StaticType.number)
+          .returns(StaticType.number)
+          .exec(
+            call: () {
+              final x = findVar('x')?.valueAs<num>();
+              if (x == null) {
+                throw 'Expected number argument for "x".';
+              }
+              return math.asin(x);
+            },
+          )
+        ..doc = LuaDoc(
+          html:
+              'Returns the arc sine of <code>x</code> (in radians).',
+        ),
+      LuaFuncBuilder.create('atan')
+          .arg('x', StaticType.number)
+          .returns(StaticType.number)
+          .exec(
+            call: () {
+              final x = findVar('x')?.valueAs<num>();
+              if (x == null) {
+                throw 'Expected number argument for "x".';
+              }
+              return math.atan(x);
+            },
+          )
+        ..doc = LuaDoc(
+          html:
+              'Returns the arc tangent of <code>x</code> (in radians).',
+        ),
+      LuaFuncBuilder.create('atan2')
+          .arg('y', StaticType.number)
+          .arg('x', StaticType.number)
+          .returns(StaticType.number)
+          .exec(
+            call: () {
+              final y = findVar('y')?.valueAs<num>();
+              if (y == null) {
+                throw 'Expected number argument for "y".';
+              }
 
-                        final x = findVar('x')?.valueAs<num>();
-                        if (x == null) {
-                          throw 'Expected number argument for "x".';
-                        }
+              final x = findVar('x')?.valueAs<num>();
+              if (x == null) {
+                throw 'Expected number argument for "x".';
+              }
 
-                        return math.atan2(y, x);
-                      },
-                    )
-                  ..doc = LuaDoc(
-                    html: '''
-                        Returns the arc tangent of <code>y/x</code> (in radians), but 
-                        uses the signs of both parameters to find the quadrant of the result. 
-                        It also handles correctly the case of <code>x=0</code>.''',
-                  ),
-            'ceil':
-                LuaFuncBuilder.create('ceil')
-                    .arg('x', StaticType.number)
-                    .returns(StaticType.integer)
-                    .exec(
-                      call: () {
-                        final x = findVar('x')?.valueAs<num>();
-                        if (x == null) {
-                          throw 'Expected number argument for "x".';
-                        }
-                        return x.ceil();
-                      },
-                    )
-                  ..doc = LuaDoc(
-                    html:
-                        'Returns the smallest integer larger than or equal to <code>x</code>.',
-                  ),
-            'cos':
-                LuaFuncBuilder.create('cos')
-                    .arg('x', StaticType.number)
-                    .returns(StaticType.number)
-                    .exec(
-                      call: () {
-                        final x = findVar('x')?.valueAs<num>();
-                        if (x == null) {
-                          throw 'Expected number argument for "x".';
-                        }
-                        return math.cos(x);
-                      },
-                    )
-                  ..doc = LuaDoc(
-                    html: 'Returns the cosine of <code>x</code> (in radians).',
-                  ),
-            'sin':
-                LuaFuncBuilder.create('sin')
-                    .arg('x',StaticType.number)
-                    .returns(StaticType.number)
-                    .exec(
-                      call: () {
-                        final x = findVar('x')?.valueAs<num>();
-                        if (x == null) {
-                          throw 'Expected number argument for "x".';
-                        }
-                        return math.sin(x);
-                      },
-                    )
-                  ..doc = LuaDoc(
-                    html: 'Returns the sine of <code>x</code> (in radians).',
-                  ),
-            'tan':
-                LuaFuncBuilder.create('tan')
-                    .arg('x', StaticType.number)
-                    .returns(StaticType.number)
-                    .exec(
-                      call: () {
-                        final x = findVar('x')?.valueAs<num>();
-                        if (x == null) {
-                          throw 'Expected number argument for "x".';
-                        }
-                        return math.tan(x);
-                      },
-                    )
-                  ..doc = LuaDoc(
-                    html: 'Returns the tangent of <code>x</code> (in radians).',
-                  ),
-            'cosh':
-                LuaFuncBuilder.create('cosh')
-                    .arg('x', StaticType.number)
-                    .returns(StaticType.number)
-                    .exec(
-                      call: () {
-                        final x = findVar('x')?.valueAs<num>();
-                        if (x == null) {
-                          throw 'Expected number argument for "x".';
-                        }
-                        return (math.exp(x) + math.exp(-x)) * 0.5;
-                      },
-                    )
-                  ..doc = LuaDoc(
-                    html: 'Returns the hyperbolic cosine of <code>x</code>.',
-                  ),
-            'sinh':
-                LuaFuncBuilder.create('sinh')
-                    .arg('x', StaticType.number)
-                    .returns(StaticType.number)
-                    .exec(
-                      call: () {
-                        final x = findVar('x')?.valueAs<num>();
-                        if (x == null) {
-                          throw 'Expected number argument for "x".';
-                        }
-                        return (math.exp(x) - math.exp(-x)) * 0.5;
-                      },
-                    )
-                  ..doc = LuaDoc(
-                    html: 'Returns the hyperbolic sine of <code>x</code>.',
-                  ),
-            'tanh':
-                LuaFuncBuilder.create('tanh')
-                    .arg('x', StaticType.number)
-                    .returns(StaticType.number)
-                    .exec(
-                      call: () {
-                        final x = findVar('x')?.valueAs<num>();
-                        if (x == null) {
-                          throw 'Expected number argument for "x".';
-                        }
-                        final expPos = math.exp(x);
-                        final expNeg = math.exp(-x);
-                        return (expPos - expNeg) / (expPos + expNeg);
-                      },
-                    )
-                  ..doc = LuaDoc(
-                    html: 'Returns the hyperbolic tangent of <code>x</code>.',
-                  ),
-            'deg':
-                LuaFuncBuilder.create('deg')
-                    .arg('x', StaticType.number)
-                    .returns(StaticType.number)
-                    .exec(
-                      call: () {
-                        final x = findVar('x')?.valueAs<num>();
-                        if (x == null) {
-                          throw 'Expected number argument for "x".';
-                        }
-                        return x * 180.0 / math.pi;
-                      },
-                    )
-                  ..doc = LuaDoc(
-                    html:
-                        'Returns the angle <code>x</code> from radians into degrees.',
-                  ),
-            'rad':
-                LuaFuncBuilder.create('rad')
-                    .arg('x', StaticType.number)
-                    .returns(StaticType.number)
-                    .exec(
-                      call: () {
-                        final x = findVar('x')?.valueAs<num>();
-                        if (x == null) {
-                          throw 'Expected number argument for "x".';
-                        }
-                        return x * math.pi / 180.0;
-                      },
-                    )
-                  ..doc = LuaDoc(
-                    html:
-                        'Returns the angle <code>x</code> from degrees into radians.',
-                  ),
-            'exp':
-                LuaFuncBuilder.create('exp')
-                    .arg('x', StaticType.number)
-                    .returns(StaticType.number)
-                    .exec(
-                      call: () {
-                        final x = findVar('x')?.valueAs<num>();
-                        if (x == null) {
-                          throw 'Expected number argument for "x".';
-                        }
-                        return math.exp(x);
-                      },
-                    )
-                  ..doc = LuaDoc(html: 'Returns the value <code>e^x</code>.'),
-            'floor':
-                LuaFuncBuilder.create('floor')
-                    .arg('x', StaticType.number)
-                    .returns(StaticType.integer)
-                    .exec(
-                      call: () {
-                        final x = findVar('x')?.valueAs<num>();
-                        if (x == null) {
-                          throw 'Expected number argument for "x".';
-                        }
-                        return x.floor();
-                      },
-                    )
-                  ..doc = LuaDoc(
-                    html:
-                        'Returns the largest integer smaller than or equal to <code>x</code>.',
-                  ),
-            'fmod':
-                LuaFuncBuilder.create('fmod')
-                    .arg('x', StaticType.number)
-                    .arg('y', StaticType.number)
-                    .returns(StaticType.integer)
-                    .exec(
-                      call: () {
-                        final x = findVar('x')?.valueAs<num>();
-                        if (x == null) {
-                          throw 'Expected number argument for "x".';
-                        }
-                        final y = findVar('y')?.valueAs<num>();
-                        if (y == null) {
-                          throw 'Expected number argument for "y".';
-                        }
-                        if (y == 0) {
-                          throw 'Division by zero in fmod.';
-                        }
+              return math.atan2(y, x);
+            },
+          )
+        ..doc = LuaDoc(
+          html: '''
+              Returns the arc tangent of <code>y/x</code> (in radians), but 
+              uses the signs of both parameters to find the quadrant of the result. 
+              It also handles correctly the case of <code>x=0</code>.''',
+        ),
+      LuaFuncBuilder.create('ceil')
+          .arg('x', StaticType.number)
+          .returns(StaticType.integer)
+          .exec(
+            call: () {
+              final x = findVar('x')?.valueAs<num>();
+              if (x == null) {
+                throw 'Expected number argument for "x".';
+              }
+              return x.ceil();
+            },
+          )
+        ..doc = LuaDoc(
+          html:
+              'Returns the smallest integer larger than or equal to <code>x</code>.',
+        ),
+      LuaFuncBuilder.create('cos')
+          .arg('x', StaticType.number)
+          .returns(StaticType.number)
+          .exec(
+            call: () {
+              final x = findVar('x')?.valueAs<num>();
+              if (x == null) {
+                throw 'Expected number argument for "x".';
+              }
+              return math.cos(x);
+            },
+          )
+        ..doc = LuaDoc(
+          html: 'Returns the cosine of <code>x</code> (in radians).',
+        ),
+      LuaFuncBuilder.create('sin')
+          .arg('x',StaticType.number)
+          .returns(StaticType.number)
+          .exec(
+            call: () {
+              final x = findVar('x')?.valueAs<num>();
+              if (x == null) {
+                throw 'Expected number argument for "x".';
+              }
+              return math.sin(x);
+            },
+          )
+        ..doc = LuaDoc(
+          html: 'Returns the sine of <code>x</code> (in radians).',
+        ),
+      LuaFuncBuilder.create('tan')
+          .arg('x', StaticType.number)
+          .returns(StaticType.number)
+          .exec(
+            call: () {
+              final x = findVar('x')?.valueAs<num>();
+              if (x == null) {
+                throw 'Expected number argument for "x".';
+              }
+              return math.tan(x);
+            },
+          )
+        ..doc = LuaDoc(
+          html: 'Returns the tangent of <code>x</code> (in radians).',
+        ),
+      LuaFuncBuilder.create('cosh')
+          .arg('x', StaticType.number)
+          .returns(StaticType.number)
+          .exec(
+            call: () {
+              final x = findVar('x')?.valueAs<num>();
+              if (x == null) {
+                throw 'Expected number argument for "x".';
+              }
+              return (math.exp(x) + math.exp(-x)) * 0.5;
+            },
+          )
+        ..doc = LuaDoc(
+          html: 'Returns the hyperbolic cosine of <code>x</code>.',
+        ),
+      LuaFuncBuilder.create('sinh')
+          .arg('x', StaticType.number)
+          .returns(StaticType.number)
+          .exec(
+            call: () {
+              final x = findVar('x')?.valueAs<num>();
+              if (x == null) {
+                throw 'Expected number argument for "x".';
+              }
+              return (math.exp(x) - math.exp(-x)) * 0.5;
+            },
+          )
+        ..doc = LuaDoc(
+          html: 'Returns the hyperbolic sine of <code>x</code>.',
+        ),
+      LuaFuncBuilder.create('tanh')
+          .arg('x', StaticType.number)
+          .returns(StaticType.number)
+          .exec(
+            call: () {
+              final x = findVar('x')?.valueAs<num>();
+              if (x == null) {
+                throw 'Expected number argument for "x".';
+              }
+              final expPos = math.exp(x);
+              final expNeg = math.exp(-x);
+              return (expPos - expNeg) / (expPos + expNeg);
+            },
+          )
+        ..doc = LuaDoc(
+          html: 'Returns the hyperbolic tangent of <code>x</code>.',
+        ),
+      LuaFuncBuilder.create('deg')
+          .arg('x', StaticType.number)
+          .returns(StaticType.number)
+          .exec(
+            call: () {
+              final x = findVar('x')?.valueAs<num>();
+              if (x == null) {
+                throw 'Expected number argument for "x".';
+              }
+              return x * 180.0 / math.pi;
+            },
+          )
+        ..doc = LuaDoc(
+          html:
+              'Returns the angle <code>x</code> from radians into degrees.',
+        ),
+      LuaFuncBuilder.create('rad')
+          .arg('x', StaticType.number)
+          .returns(StaticType.number)
+          .exec(
+            call: () {
+              final x = findVar('x')?.valueAs<num>();
+              if (x == null) {
+                throw 'Expected number argument for "x".';
+              }
+              return x * math.pi / 180.0;
+            },
+          )
+        ..doc = LuaDoc(
+          html:
+              'Returns the angle <code>x</code> from degrees into radians.',
+        ),
+      LuaFuncBuilder.create('exp')
+          .arg('x', StaticType.number)
+          .returns(StaticType.number)
+          .exec(
+            call: () {
+              final x = findVar('x')?.valueAs<num>();
+              if (x == null) {
+                throw 'Expected number argument for "x".';
+              }
+              return math.exp(x);
+            },
+          )
+        ..doc = LuaDoc(html: 'Returns the value <code>e^x</code>.'),
+      LuaFuncBuilder.create('floor')
+          .arg('x', StaticType.number)
+          .returns(StaticType.integer)
+          .exec(
+            call: () {
+              final x = findVar('x')?.valueAs<num>();
+              if (x == null) {
+                throw 'Expected number argument for "x".';
+              }
+              return x.floor();
+            },
+          )
+        ..doc = LuaDoc(
+          html:
+              'Returns the largest integer smaller than or equal to <code>x</code>.',
+        ),
+      LuaFuncBuilder.create('fmod')
+          .arg('x', StaticType.number)
+          .arg('y', StaticType.number)
+          .returns(StaticType.integer)
+          .exec(
+            call: () {
+              final x = findVar('x')?.valueAs<num>();
+              if (x == null) {
+                throw 'Expected number argument for "x".';
+              }
+              final y = findVar('y')?.valueAs<num>();
+              if (y == null) {
+                throw 'Expected number argument for "y".';
+              }
+              if (y == 0) {
+                throw 'Division by zero in fmod.';
+              }
 
-                        return x - (x / y).truncateToDouble() * y;
-                      },
-                    )
-                  ..doc = LuaDoc(
-                    html: '''Returns the remainder of the division of
-                        <code>x</code> by <code>y</code> that rounds the quotient towards zero.''',
-                  ),
-            'ldexp':
-                LuaFuncBuilder.create('ldexp')
-                    .arg('m', StaticType.number)
-                    .arg('n', StaticType.number)
-                    .returns(StaticType.number)
-                    .exec(
-                      call: () {
-                        final m = findVar('m')?.valueAs<num>();
-                        final n = findVar('n')?.valueAs<num>();
+              return x - (x / y).truncateToDouble() * y;
+            },
+          )
+        ..doc = LuaDoc(
+          html: '''Returns the remainder of the division of
+              <code>x</code> by <code>y</code> that rounds the quotient towards zero.''',
+        ),
+      LuaFuncBuilder.create('ldexp')
+          .arg('m', StaticType.number)
+          .arg('n', StaticType.number)
+          .returns(StaticType.number)
+          .exec(
+            call: () {
+              final m = findVar('m')?.valueAs<num>();
+              final n = findVar('n')?.valueAs<num>();
 
-                        if (m == null || n == null) {
-                          throw 'Expected "m" and "n" to be numbers.';
-                        }
+              if (m == null || n == null) {
+                throw 'Expected "m" and "n" to be numbers.';
+              }
 
-                        return m * math.pow(2, n);
-                      },
-                    )
-                  ..doc = LuaDoc(html: 'Returns <code>m*2e</code>.'),
-            'frexp':
-                LuaFuncBuilder.create('frexp')
-                    .arg('x', StaticType.number)
-                    .returns(StaticType.tuple([StaticType.integer, StaticType.number]))
-                    .exec(
-                      call: () {
-                        final x = findVar('x')?.valueAs<num>();
-                        if (x == null) {
-                          throw 'Expected number argument for "x".';
-                        }
+              return m * math.pow(2, n);
+            },
+          )
+        ..doc = LuaDoc(html: 'Returns <code>m*2e</code>.'),
+      LuaFuncBuilder.create('frexp')
+          .arg('x', StaticType.number)
+          .returns(StaticType.tuple([StaticType.integer, StaticType.number]))
+          .exec(
+            call: () {
+              final x = findVar('x')?.valueAs<num>();
+              if (x == null) {
+                throw 'Expected number argument for "x".';
+              }
 
-                        if (x == 0.0 || x.isNaN || x.isInfinite) {
-                          return [x, 0];
-                        }
+              if (x == 0.0 || x.isNaN || x.isInfinite) {
+                return [x, 0];
+              }
 
-                        final bool isNegative = x < 0;
-                        num absX = isNegative ? -x : x;
-                        int exponent = 0;
+              final bool isNegative = x < 0;
+              num absX = isNegative ? -x : x;
+              int exponent = 0;
 
-                        if (absX >= 1.0) {
-                          while (absX >= 1.0) {
-                            absX /= 2.0;
-                            exponent++;
-                          }
-                        } else if (absX < 0.5) {
-                          while (absX < 0.5) {
-                            absX *= 2.0;
-                            exponent--;
-                          }
-                        }
+              if (absX >= 1.0) {
+                while (absX >= 1.0) {
+                  absX /= 2.0;
+                  exponent++;
+                }
+              } else if (absX < 0.5) {
+                while (absX < 0.5) {
+                  absX *= 2.0;
+                  exponent--;
+                }
+              }
 
-                        return [isNegative ? -absX : absX, exponent];
-                      },
-                    )
-                  ..doc = LuaDoc(
-                    html:
-                        '''Returns <code>m</code> and <code>e</code> such that <code>x = m*2e</code>, 
-                        <code>e</code> is an integer and the absolute value of <code>m</code> is in the range 
-                        <code>[0.5, 1)</code> or zero when <code>x</code> is zero.''',
-                  ),
-            'log':
-                LuaFuncBuilder.create('log')
-                    .arg('x', StaticType.number)
-                    .returns(StaticType.number)
-                    .exec(
-                      call: () {
-                        final x = findVar('x')?.valueAs<num>();
-                        if (x == null) {
-                          throw 'Expected number argument for "x".';
-                        }
-                        if (x <= 0) return double.nan;
-                        return math.log(x);
-                      },
-                    )
-                  ..doc = LuaDoc(
-                    html: 'Returns the natural logarithm of <code>x</code>.',
-                  ),
-            'log10':
-                LuaFuncBuilder.create('log10')
-                    .arg('x', StaticType.number)
-                    .returns(StaticType.number)
-                    .exec(
-                      call: () {
-                        final x = findVar('x')?.valueAs<num>();
-                        if (x == null) {
-                          throw 'Expected number argument for "x".';
-                        }
-                        if (x <= 0) return double.nan;
-                        return math.log(x) / math.ln10;
-                      },
-                    )
-                  ..doc = LuaDoc(
-                    html: 'Returns the base-10 logarithm of <code>x</code>.',
-                  ),
-            'pow':
-                LuaFuncBuilder.create('pow')
-                    .arg('x', StaticType.number)
-                    .arg('y', StaticType.number)
-                    .returns(StaticType.number)
-                    .exec(
-                      call: () {
-                        final x = findVar('x')?.valueAs<num>();
-                        if (x == null) {
-                          throw 'Expected number argument for "x".';
-                        }
+              return [isNegative ? -absX : absX, exponent];
+            },
+          )
+        ..doc = LuaDoc(
+          html:
+              '''Returns <code>m</code> and <code>e</code> such that <code>x = m*2e</code>, 
+              <code>e</code> is an integer and the absolute value of <code>m</code> is in the range 
+              <code>[0.5, 1)</code> or zero when <code>x</code> is zero.''',
+        ),
+      LuaFuncBuilder.create('log')
+          .arg('x', StaticType.number)
+          .returns(StaticType.number)
+          .exec(
+            call: () {
+              final x = findVar('x')?.valueAs<num>();
+              if (x == null) {
+                throw 'Expected number argument for "x".';
+              }
+              if (x <= 0) return double.nan;
+              return math.log(x);
+            },
+          )
+        ..doc = LuaDoc(
+          html: 'Returns the natural logarithm of <code>x</code>.',
+        ),
+      LuaFuncBuilder.create('log10')
+          .arg('x', StaticType.number)
+          .returns(StaticType.number)
+          .exec(
+            call: () {
+              final x = findVar('x')?.valueAs<num>();
+              if (x == null) {
+                throw 'Expected number argument for "x".';
+              }
+              if (x <= 0) return double.nan;
+              return math.log(x) / math.ln10;
+            },
+          )
+        ..doc = LuaDoc(
+          html: 'Returns the base-10 logarithm of <code>x</code>.',
+        ),
+      LuaFuncBuilder.create('pow')
+          .arg('x', StaticType.number)
+          .arg('y', StaticType.number)
+          .returns(StaticType.number)
+          .exec(
+            call: () {
+              final x = findVar('x')?.valueAs<num>();
+              if (x == null) {
+                throw 'Expected number argument for "x".';
+              }
 
-                        final y = findVar('y')?.valueAs<num>();
-                        if (y == null) {
-                          throw 'Expected number argument for "y".';
-                        }
+              final y = findVar('y')?.valueAs<num>();
+              if (y == null) {
+                throw 'Expected number argument for "y".';
+              }
 
-                        return math.pow(x, y);
-                      },
-                    )
-                  ..doc = LuaDoc(html: 'Returns <code>x^y</code>.'),
-            'sqrt':
-                LuaFuncBuilder.create('sqrt')
-                    .arg('x', StaticType.number)
-                    .returns(StaticType.number)
-                    .exec(
-                      call: () {
-                        final x = findVar('x')?.valueAs<num>();
-                        if (x == null) {
-                          throw 'Expected number arguments only.';
-                        }
-                        return math.sqrt(x);
-                      },
-                    )
-                  ..doc = LuaDoc(
-                    html: 'Returns the square root of <code>x</code>.',
-                  ),
-            'max':
-                LuaFuncBuilder.create('max')
-                    .arg('x',StaticType.number)
-                    .varargs(StaticType.number)
-                    .returns(StaticType.number)
-                    .exec(
-                      call: () {
-                        final x = findVar('x')?.valueAs<num>();
-                        if (x == null) {
-                          throw 'Expected number arguments only.';
-                        }
+              return math.pow(x, y);
+            },
+          )
+        ..doc = LuaDoc(html: 'Returns <code>x^y</code>.'),
+      LuaFuncBuilder.create('sqrt')
+          .arg('x', StaticType.number)
+          .returns(StaticType.number)
+          .exec(
+            call: () {
+              final x = findVar('x')?.valueAs<num>();
+              if (x == null) {
+                throw 'Expected number arguments only.';
+              }
+              return math.sqrt(x);
+            },
+          )
+        ..doc = LuaDoc(
+          html: 'Returns the square root of <code>x</code>.',
+        ),
+      LuaFuncBuilder.create('max')
+          .arg('x',StaticType.number)
+          .varargs(StaticType.number)
+          .returns(StaticType.number)
+          .exec(
+            call: () {
+              final x = findVar('x')?.valueAs<num>();
+              if (x == null) {
+                throw 'Expected number arguments only.';
+              }
 
-                        final varargs = findVarArgs()
-                            ?.map(
-                              (e) => switch (e.valueAs<num>()) {
-                                final num n => n,
-                                _ => throw 'Expected number arguments only.',
-                              },
-                            )
-                            .toList();
+              final varargs = findVarArgs()
+                  ?.map(
+                    (e) => switch (e.valueAs<num>()) {
+                      final num n => n,
+                      _ => throw 'Expected number arguments only.',
+                    },
+                  )
+                  .toList();
 
-                        if ((varargs ?? []).isEmpty) return x;
+              if ((varargs ?? []).isEmpty) return x;
 
-                        return varargs!.fold(x, (v, n) => math.max(v, n));
-                      },
-                    )
-                  ..doc = LuaDoc(
-                    html: 'Returns the maximum value among its arguments.',
-                  ),
-            'min':
-                LuaFuncBuilder.create('min')
-                    .arg('x', StaticType.number)
-                    .varargs(StaticType.number)
-                    .returns(StaticType.number)
-                    .exec(
-                      call: () {
-                        final x = findVar('x')?.valueAs<num>();
-                        if (x == null) {
-                          throw 'Expected number arguments only.';
-                        }
+              return varargs!.fold(x, (v, n) => math.max(v, n));
+            },
+          )
+        ..doc = LuaDoc(
+          html: 'Returns the maximum value among its arguments.',
+        ),
+      LuaFuncBuilder.create('min')
+          .arg('x', StaticType.number)
+          .varargs(StaticType.number)
+          .returns(StaticType.number)
+          .exec(
+            call: () {
+              final x = findVar('x')?.valueAs<num>();
+              if (x == null) {
+                throw 'Expected number arguments only.';
+              }
 
-                        final varargs = findVarArgs()
-                            ?.map(
-                              (e) => switch (e.valueAs<num>()) {
-                                final num n => n,
-                                _ => throw 'Expected number arguments only.',
-                              },
-                            )
-                            .toList();
+              final varargs = findVarArgs()
+                  ?.map(
+                    (e) => switch (e.valueAs<num>()) {
+                      final num n => n,
+                      _ => throw 'Expected number arguments only.',
+                    },
+                  )
+                  .toList();
 
-                        if ((varargs ?? []).isEmpty) return x;
+              if ((varargs ?? []).isEmpty) return x;
 
-                        return varargs!.fold(x, (v, n) => math.min(v, n));
-                      },
-                    )
-                  ..doc = LuaDoc(
-                    html: 'Returns the minimum value among its arguments.',
-                  ),
-            'randomseed':
-                LuaFuncBuilder.create('randomseed')
-                    .arg('x', StaticType.number)
-                    .returns(StaticType.number)
-                    .exec(
-                      call: () {
-                        final x = findVar('x')?.valueAs<num>();
-                        if (x == null) {
-                          throw 'Expected number argument for "x".';
-                        }
-                        rand = math.Random(x.toInt());
-                      },
-                    )
-                  ..doc = LuaDoc(
-                    html:
-                        '''Sets <code>x</code> as the seed for the pseudo-random generator.
-                        Identical seeds produce identical sequences of numbers.''',
-                  ),
-            'random':
-                LuaFuncBuilder.create('random')
-                    .option('m', StaticType.number)
-                    .option('n', StaticType.number)
-                    .returns(typeNumberOrInt)
-                    .exec(
-                      call: () {
-                        final m = findVar('m')?.valueAs<num>()?.toInt();
-                        final n = findVar('n')?.valueAs<num>()?.toInt();
+              return varargs!.fold(x, (v, n) => math.min(v, n));
+            },
+          )
+        ..doc = LuaDoc(
+          html: 'Returns the minimum value among its arguments.',
+        ),
+      LuaFuncBuilder.create('randomseed')
+          .arg('x', StaticType.number)
+          .returns(StaticType.number)
+          .exec(
+            call: () {
+              final x = findVar('x')?.valueAs<num>();
+              if (x == null) {
+                throw 'Expected number argument for "x".';
+              }
+              rand = math.Random(x.toInt());
+            },
+          )
+        ..doc = LuaDoc(
+          html:
+              '''Sets <code>x</code> as the seed for the pseudo-random generator.
+              Identical seeds produce identical sequences of numbers.''',
+        ),
+      LuaFuncBuilder.create('random')
+          .option('m', StaticType.number)
+          .option('n', StaticType.number)
+          .returns(typeNumberOrInt)
+          .exec(
+            call: () {
+              final m = findVar('m')?.valueAs<num>()?.toInt();
+              final n = findVar('n')?.valueAs<num>()?.toInt();
 
-                        if (m != null) {
-                          if (n != null) {
-                            final m0 = math.min(m, n);
-                            final n0 = math.max(m, n);
-                            return rand.nextInt(n0 - m0) + m0 + 1;
-                          } else {
-                            return rand.nextInt(m) + 1;
-                          }
-                        }
+              if (m != null) {
+                if (n != null) {
+                  final m0 = math.min(m, n);
+                  final n0 = math.max(m, n);
+                  return rand.nextInt(n0 - m0) + m0 + 1;
+                } else {
+                  return rand.nextInt(m) + 1;
+                }
+              }
 
-                        return rand.nextDouble();
-                      },
-                    )
-                  ..doc = LuaDoc(
-                    html:
-                        '''When called without arguments, returns a uniform pseudo-random 
-                        real number in the range <code>[0,1)</code>.
-                        </br>
-                        When called with an integer number <code>m</code>, random returns a 
-                        uniform pseudo-random integer in the range <code>[1, m]</code>.
-                        </br>
-                        When called with two integer numbers <code>m</code> and <code>n</code>,
-                        returns a uniform pseudo-random integer in the range <code>[m, n]</code>.''',
-                  ),
-          })
-          ..doc = LuaDoc(
-            category: catModules,
-            html: '''
-            The lua runtime math library.
-            ''',
-          );
+              return rand.nextDouble();
+            },
+          )
+        ..doc = LuaDoc(
+          html:
+              '''When called without arguments, returns a uniform pseudo-random 
+              real number in the range <code>[0,1)</code>.
+              </br><br/>
+              When called with an integer number <code>m</code>, random returns a 
+              uniform pseudo-random integer in the range <code>[1, m]</code>.
+              </br><br/>
+              When called with two integer numbers <code>m</code> and <code>n</code>,
+              returns a uniform pseudo-random integer in the range <code>[m, n]</code>.''',
+        ),
+      ])
+      .staticType(StaticType.namespace('math'))
+      ..doc = LuaDoc(
+        category: catModules,
+        html: '''
+        The lua runtime math library.
+        ''',
+      );
 
     defMath.writeFieldFrom(
       LuaObject.variable('huge', double.maxFinite.toInt())
+        .staticType(StaticType.integer)
         ..doc = LuaDoc(
           html:
               'The value <code>HUGE_VAL</code>, a value larger than or equal to any other numerical value.',
@@ -1176,7 +1156,9 @@ mixin Std on BaseRuntime {
     );
 
     defMath.writeFieldFrom(
-      LuaObject.variable('pi', math.pi)..doc = LuaDoc(html: 'The value of π.'),
+      LuaObject.variable('pi', math.pi)
+        .staticType(StaticType.number)
+        ..doc = LuaDoc(html: 'The value of π.'),
     );
 
     defGlobal(defMath);
@@ -1327,11 +1309,11 @@ mixin Std on BaseRuntime {
       .exec(call: pcall),
     ).doc = LuaDoc(
       category: catRuntime,
-      html: '''
-      This lua runtime does not support the debug library nor stack traces at runtime.
-      Therefore the function <code>xpcall</code> is another name for <code>pcall</code>.
-      They do the same thing.
-      ''',
+      html: note('''
+                This lua runtime does not support the debug library nor stack traces at runtime.
+                Therefore the function <code>xpcall</code> is another name for <code>pcall</code>.
+                They do the same thing.
+                '''),
     );
 
     tonumber() {
