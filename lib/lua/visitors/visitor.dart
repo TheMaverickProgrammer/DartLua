@@ -342,13 +342,10 @@ class FuncExpr extends MathExpr {
     int brackets = 0;
     for (final DeclArg arg in args) {
       final String lexeme = arg.lexeme;
-      final String typeInfo = arg.staticTypeInfo.toString();
+      final String typeInfo = arg.staticTypeInfo.html(tips);
       final String type = switch(withType) {
         false => '',
-        true => switch(tips?[arg.staticTypeInfo]) {
-            null => typeInfo,
-            final String s => '<span class="arg-type" data-tooltip="$s">$typeInfo</span>'
-          }
+        true => typeInfo
       };
 
       a(String s) => switch(arg.staticTypeInfo.meta) {
@@ -380,11 +377,7 @@ class FuncExpr extends MathExpr {
   String returnHtml({bool withType = false, StaticTypeTips? tips}) {
     if(!withType) return '';
 
-    render(StaticType t) {
-      return t.html(tips);
-    }
-
-    return ' &rarr; ${render(returnType)}</span>';
+    return ' &rarr; ${returnType.html(tips)}</span>';
   }
 
   /// Construct a function with an [id].

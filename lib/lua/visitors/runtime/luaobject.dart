@@ -24,7 +24,12 @@ enum StaticTypeMeta {
   or,
   and,
   not,
-  varargs
+  varargs;
+
+  int get arity => switch(this) {
+    or || and => 2,
+    _ => 1,
+  };
 }
 
 /// Strict types for static analyzers and autodoc.
@@ -45,10 +50,16 @@ final class StaticType {
   final String id;
   final List<StaticType> args;
   final StaticTypeMeta meta;
+  final String keyword;
 
   const StaticType(
     this.id,
-    [this.args = const [], this.meta = StaticTypeMeta.none]);
+    [
+      this.args = const [],
+      this.meta = StaticTypeMeta.none,
+      this.keyword = 'type'
+    ]
+  );
 
   @override
   bool operator ==(Object other) {
@@ -92,6 +103,13 @@ final class StaticType {
   static const StaticType number = StaticType('number');
   static const StaticType boolean = StaticType('bool');
 
+  const StaticType.enums(String name): this(name, const [], StaticTypeMeta.none, 'enum');
+  const StaticType.klass(String name): this(name, const [], StaticTypeMeta.none, 'class');
+
+  StaticType.toClass(StaticType from): this(from.id, from.args, from.meta, 'class');
+  StaticType.toStruct(StaticType from): this(from.id, from.args, from.meta, 'struct');
+  StaticType.toData(StaticType from): this(from.id, from.args, from.meta, 'data');
+
   StaticType.function(
     [List<StaticType> args = const [], StaticType ret = StaticType.any]):
     this(
@@ -100,6 +118,7 @@ final class StaticType {
       StaticTypeMeta.func
   );
   StaticType.varargs([StaticType? t]): this('...${t ?? ''}', [?t] , StaticTypeMeta.varargs);
+  /// Note: List encodes its size as an extra type.
   StaticType.list(StaticType t, [int? sz]): this('[${sz ?? ''}]$t', [t, StaticType(sz?.toString() ?? '')], StaticTypeMeta.list);
   StaticType.and(StaticType a, StaticType b): this('$a & $b', [a, b], StaticTypeMeta.and);
   StaticType.or(StaticType a, StaticType b): this('$a | $b', [a, b], StaticTypeMeta.or);
@@ -107,30 +126,39 @@ final class StaticType {
   StaticType.tuple(List<StaticType> ts) : this('(${ts.join(', ')})', ts, StaticTypeMeta.tuple);
 
   String html(StaticTypeTips? tips) {
-    final String? tip = tips?[this];
-      if(tip == null) {
-        String out;
-        if(meta == StaticTypeMeta.tuple) {
-          out = args.map((e) => e.html(tips)).join(', ');
-          return '<span class="arg">($out)</span>';
-        } else if(meta == StaticTypeMeta.and) {
-          out = args.map((e) => e.html(tips)).join(' } ');
-          return '<span class="arg">$out</span>';
-        } if(meta == StaticTypeMeta.and) {
-          out = args.map((e) => e.html(tips)).join(' & ');
-          return '<span class="arg">$out</span>';
-        } if(meta == StaticTypeMeta.list) {
-          out = args.map((e) => e.html(tips)).join();
-          return '<span class="arg">[]$out</span>';
-        } if(meta == StaticTypeMeta.not) {
-          out = args.map((e) => e.html(tips)).join();
-          return '<span class="arg">¬$out</span>';
-        }
-        // else
-        return '<span class="arg-type">$this</span>';
-      } else {
-        return '<span class="arg-type" data-tooltip="$tip">$this</span>';
+    final String tip = switch(tips?[this]) {
+      null => '',
+      final String s => ' data-tooltip="$s"',
+    };
+    String out;
+    if(meta == StaticTypeMeta.tuple) {
+      out = args.map((e) => e.html(tips)).join(', ');
+      out = '($out)';
+    } else if(meta == StaticTypeMeta.or) {
+      out = args.map((e) => e.html(tips)).join(' | ');
+    } else if(meta == StaticTypeMeta.and) {
+      out = args.map((e) => e.html(tips)).join(' & ');
+    } else if(meta == StaticTypeMeta.list) {
+      // List length is encoded as a static type argument
+      // So we must drop it.
+      final a = [...args];
+      if(a.isNotEmpty) { a.removeLast(); }
+      out = a.map((e) => e.html(tips)).join();
+      if(a.length > 1 || a.first.meta.arity > 1) {
+        out = '($out)';
       }
+      out = '[]$out';
+    } else if(meta == StaticTypeMeta.not) {
+      out = args.map((e) => e.html(tips)).join();
+      if(args.length > 1 || args.first.meta.arity > 1) {
+        out = '($out)';
+      }
+      out = '¬$out';
+    } else {
+      out = toString();
+    }
+
+    return '<span class="arg"$tip>$out</span>';
   }
 }
 
@@ -244,6 +272,11 @@ class LuaFuncBuilder {
 /// Provide a [category] and the generated docs will group it with
 /// those objects sharing the same category.
 /// To omit the [LuaObject] from the generated docs, use [LuaDoc.skip].
+///
+/// ### WARNING
+/// LuaDoc objects do not pass through other LuaObjects.
+/// If the original LuaObject this was attached to has been cloned or copied,
+/// the LuaDoc information will be dropped from those clones or copies.
 class LuaDoc {
   /// Which category the associated [LuaObject] belongs.
   String? category;
@@ -505,10 +538,14 @@ class LuaObject {
 
   /// Assign to this object static type information.
   /// This information will be used in semantic passes, if included.
-  void staticType(StaticType t) => _expectedType = t;
+  LuaObject staticType(StaticType t) {
+    _expectedType = t;
+    return this;
+  }
 
   /// Returns the static type information assigned to this object.
-  StaticType get staticTypeInfo => _expectedType ?? StaticType.any;
+  StaticType get staticTypeInfo => 
+    deref()._expectedType ?? (isTable? StaticType.table : StaticType.any);
 
   /// Returns the arity of this object.
   /// For lua table length, see [tableSize];
@@ -664,15 +701,18 @@ class LuaObject {
     uses++;
     funcDef = null;
     scope = null;
+    _expectedType = null;
     if (from == null) {
       _value = null;
       _fields = null;
     } else if (from is LuaFieldsMap) {
       _value = null;
       _fields = from;
+      _expectedType = StaticType.table;
     } else if (from is LuaObject) {
       _value = from.deref();
       _fields = null;
+      _expectedType = from._expectedType;
 
       if (from.isFunc) {
         // Functions carry function definition information.
@@ -848,11 +888,12 @@ class LuaObject {
 
   /// Given a list of [LuaObject], adopt them as fields with
   /// their name given by [LuaObject.id].
-  void writeFieldsFrom(List<LuaObject> luaObjects) {
+  LuaObject writeFieldsFrom(List<LuaObject> luaObjects) {
     final ref = deref();
     for (final o in luaObjects) {
       ref.writeField(o.id, o);
     }
+    return this;
   }
 
   /// Unpacks a lua object if it holds a reference to another
@@ -900,7 +941,9 @@ class LuaObject {
   /// Alternatively, if the fields of the table are ALL [LuaObject]s,
   /// whose names will be exactly the same as the field key, then
   /// [LuaObject.tableFrom] can be used instead.
-  LuaObject.table(this.id, [Map<Object, Object?>? fields, this.attr]) : super() {
+  LuaObject.table(this.id, [Map<Object, Object?>? fields, this.attr]) 
+  : super() {
+    _expectedType = StaticType.table;
     _fields =
         fields?.map((k, v) => MapEntry(k, v?.toLua(k.toString()) ?? LuaObject.nil(k.toString()))) ??
         {};
@@ -938,10 +981,8 @@ class LuaObject {
   LuaObject.nil(this.id, {this.attr});
 
   /// See [toRef].
-  /// Note that the runtime [id] will be prefixed with meta information
-  /// to assist debugging call stacks.
   /// > Does NOT adopt the [src] object's attributes and sets it to null.
-  LuaObject.ref(LuaObject src) : id = 'ref_${src.id}', attr = null, super() {
+  LuaObject.ref(LuaObject src) : id = src.id, attr = null, super() {
     _fields = null;
     funcDef = null;
     scope = null;

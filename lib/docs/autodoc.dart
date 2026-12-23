@@ -17,11 +17,8 @@ class LuaAutoDoc {
   /// Build &lt;a&gt; tag hrefs from deeply nested lua tables.
   final List<String> _anchorPath = [];
 
-  /// Maps lua ids to anchor tags.
+  /// Maps lua ids to anchor tags for the sidebar.
   final Map<String, String> _anchors = {};
-
-  /// The content of the webpage is built separately from the index.
-  final Map<String, String> _indexHtml = {};
 
   /// Avoid cycles by marking an object as visited.
   final Map<LuaObject, bool> _visited = {};
@@ -44,12 +41,6 @@ class LuaAutoDoc {
   /// All other lua variables (fields and globals)
   /// will have the css class "lua-field".
   final String css;
-
-  /// The current &lt;body&gt; tag.
-  String _body = '';
-
-  /// The current &lt;html&gt; tag.
-  String _html = '';
 
   /// The title which will appear on the webpage.
   final String title;
@@ -117,7 +108,7 @@ class LuaAutoDoc {
           ''';
   }
 
-  String html(String title, SidebarContent sidebarContent) {
+  String html(String title, String body, SidebarContent sidebarContent) {
       final String sidebarOrFloater = switch(showSidebarIndex) {
         true => sidebar(sidebarContent),
         false => '<div id="floater">Top ▲</div>',
@@ -130,7 +121,7 @@ class LuaAutoDoc {
               <body>
                 ${header(title)}
                 $sidebarOrFloater
-                ${mainContent()}
+                ${mainContent(body)}
                 ${scripts()}
               </body>
             </html>
@@ -171,7 +162,12 @@ class LuaAutoDoc {
 
   String makeSidebarDetails(String parent, List<String> children) {
     final String navchildren =
-      children.map((e) => '<a href="#">$e</a>').join('\n');
+      children.map((e) {
+        return switch(_anchors.containsKey(e)) {
+          true => '<a href="#${_anchors[e]!}">$e</a>',
+          false => e,
+        };
+    }).join('\n');
 
     return '''
           <details>
@@ -212,11 +208,11 @@ class LuaAutoDoc {
           ''';
   }
 
-  String mainContent() {
+  String mainContent(String body) {
     return '''
           <main class="content">
             <div class="breadcrumbs"></div>
-            $_body
+            $body
           </main>
           ''';
   }
@@ -263,43 +259,29 @@ class LuaAutoDoc {
   ///
   /// The file will be generated at "[outDir]/index.html".
   void generateDocs(BaseRuntime runtime, {required String outDir}) {
-    byCategory(a, b) {
-      final String aCat = a.value.doc!.category;
-      final String bCat = a.value.doc!.category;
+    byCategory(MapEntry<String, LuaObject> a, MapEntry<String, LuaObject>b) {
+      final String aCat = a.value.doc!.category!;
+      final String bCat = b.value.doc!.category!;
       return aCat.compareTo(bCat);
     }
     /// Sorts content alphabetically.
     final sortedIndex =
-        runtime.global.vars.entries
+        [...runtime.global.vars.entries
             .where(
               // Omit _ENV and _G.
               // Otherwise docs produce cycles that mess up the html output.
               (e) => ![runtime.globalEnv, runtime.globalG].contains(e.value),
             )
             .where((e) => e.value.doc?.category != null)
-            .toList()..sort(byCategory);
-
-    print('Sorted list:');
-    for(final e in sortedIndex) {
-      print(e.key);
-    }
+        ]..sort(byCategory);
 
     final SidebarContent sidebar = {};
     final SidebarDetails api = sidebar.putIfAbsent('API Reference', () => {});
+    String body = '';
 
     /// Visit each object and construct categories for the index listing.
     for (var MapEntry(:key, :value) in sortedIndex) {
       if (value.doc?.noHtml ?? true) continue;
-
-      /// Visit and inspect the lua object for doc configurations.
-      /// The return string will decorated html.
-      _body +=
-        luaObj2Html(
-          key,
-          value,
-          showTypes: showStaticTypeInfo,
-          typeTips: typeTips
-        );
 
       final String k = value.doc?.category ?? 'Other';
       if (!api.containsKey(k)) {
@@ -307,13 +289,21 @@ class LuaAutoDoc {
       }
 
       api[k]!.add(key);
-    }
 
-    _html = html(title, sidebar);
+      /// Visit and inspect the lua object for doc configurations.
+      /// The return string will decorated html.
+      body +=
+        luaObj2Html(
+          key,
+          value.deref(),
+          showTypes: showStaticTypeInfo,
+          typeTips: typeTips
+        );
+    }
 
     /// Finally, write out the document on disk.
     final out = '$outDir/index.html';
-    File(out).writeAsStringSync(_html);
+    File(out).writeAsStringSync(html(title, body, sidebar));
   }
 
   /// Deeply nested tables will have their paths preserved
@@ -353,9 +343,8 @@ class LuaAutoDoc {
       StaticTypeTips? typeTips,
     }
   ) {
-    if (_visited.containsKey(luaObj) || (luaObj.doc?.noHtml ?? true)) {
-      // TODO: Better cycle detection.
-      return '';
+    if (_visited.containsKey(luaObj) || (luaObj.doc?.noHtml ?? false)) {
+      return '<i>Points to</i>&nbsp;${luaObj.id}&nbsp;<br/>';
     }
 
     _visited[luaObj] = true;
@@ -364,59 +353,87 @@ class LuaAutoDoc {
     String header = '';
     bool newSection = false;
 
+    final String dot = switch (parent) {
+      null => '',
+      _ => '.',
+    };
+
     final String attr = switch(luaObj.attr) {
       final String s => ' <$s> ',
       _ => '',
     };
 
+    if(_anchorPath.isEmpty) {
+      header += '<section class="lua-def">';
+      newSection = true;
+    }
+
     if (luaObj.skipSemanitcs || (luaObj.isTable && luaObj.isNotFunc)) {
       final String anchor = pushPath(title);
 
-      if(_anchorPath.length == 1) {
-        header += '<section class="lua-def">';
-        newSection = true;
-      }
+      final String tableTypeInfo = switch(showTypes) {
+        false => 'table$attr',
+        true => luaObj.staticTypeInfo.keyword,
+      };
+      // final String tableTypeInfo = 'table$attr';
 
       header += '<a id="$anchor"></a>';
       header +=
           '''
           <h3 class="lua-table">
-          <a href="#$anchor">$title</a> table$attr
+          <a href="#$anchor">$title</a> $tableTypeInfo
           </h3>
           ''';
 
       content += '<ul class="lua-entries">';
       final entries = luaObj.fields?.entries ?? {};
+
+      giveHeader(String id, String content) {
+        final String anchor = pushPath(id);
+
+        final String out = '''
+              <a id="$anchor"></a>
+              <h3 class="lua-table">
+              <a href="#$anchor">.$id</a>
+              </h3>
+              $content
+              ''';
+
+        popPath();
+        return out;
+      }
+
       for (var MapEntry(:key, :value) in entries) {
-        final String valueStr = switch (value) {
-          final LuaObject obj =>
-            luaObj2Html(
+        render(LuaObject obj) => switch(luaObj.doc?.keyValueHtml) {
+            final String Function(Object) f => giveHeader(obj.id, f(obj.id)),
+            _ => luaObj2Html(
               key.toString(),
               obj.deref(),
               parent: luaObj,
               showTypes: showTypes,
               typeTips: typeTips
-              ),
+              )
+          };
+
+        final String valueStr = switch (value) {
+          final LuaObject obj => render(obj.deref()),
           _ => '',
         };
         content += valueStr;
       }
       if(entries.isEmpty) {
-        content += '<i>No Entries</i>';
+        content += '<i>No Entries Captured By Autodoc</i>';
       }
       content += '</ul>';
       popPath();
-      if(newSection) {
-        header += '</section>';
-      }
+
     } else if (luaObj.isFunc) {
       if (luaObj.funcDef != null) {
         final String anchor = pushPath(title);
         final FuncExpr def = luaObj.funcDef!;
-        header += '<span>';
         header += '<a id="$anchor"></a>';
 
-        final String ret = def.returnHtml(withType: showTypes, tips: typeTips);
+        final String ret =  def.returnHtml(withType: showTypes, tips: typeTips);
         final String args = def.argsHtml(withType: showTypes, tips: typeTips);
 
         header +=
@@ -426,17 +443,12 @@ class LuaAutoDoc {
               <div class="lua-type">$args$ret</div>
             </h3>
             ''';
-        header += '</span>';
         popPath();
       } else if (luaObj.isCallable || luaObj.isFunc) {
         content += '<i>Callable</i>';
       }
     } else {
       final String anchor = pushPath(title);
-      final String dot = switch (parent) {
-        null => '',
-        _ => '.',
-      };
 
       final String typeInfo;
 
@@ -456,13 +468,11 @@ class LuaAutoDoc {
       final Object? value = luaObj.value;
       header +=
           '''
-          <span>
-            <a id="$anchor"></a>
-            <h3 class="lua-field">
-              <a href="#$anchor">$dot$title$attr</a>
-              <div class="lua-type">$typeInfo</div>
-            </h3>
-          </span>
+          <a id="$anchor"></a>
+          <h3 class="lua-field">
+            <a href="#$anchor">$dot$title$attr</a>
+            <div class="lua-type">$typeInfo</div>
+          </h3>
           ''';
 
       if (value != null) {
@@ -471,7 +481,7 @@ class LuaAutoDoc {
         if (!(parent?.doc?.exclude?.call(luaObj.id) ?? false)) {
           final stub = parent?.doc?.keyValueHtml?.call(luaObj.id) ?? '';
           if (stub.isNotEmpty) {
-            content += '<div>$stub</div>';
+            content += '<div class="lua-doc">$stub</div>';
           }
         }
       }
@@ -489,7 +499,11 @@ class LuaAutoDoc {
         false => '$content${luaObj.doc!.html}',
       };
 
-      content = '<div>$content</div>';
+      content = '<div class="lua-doc">$content</div>';
+    }
+
+    if(newSection) {
+      content += '</section>';
     }
 
     return '$header$content';

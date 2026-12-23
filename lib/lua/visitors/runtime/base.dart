@@ -283,9 +283,14 @@ abstract class BaseRuntime extends Visitor<Object?> {
 
   /// Defines a global variable in the [global] scope with
   /// lua object [value].
+  ///
+  /// Retains any LuaDoc objects attached to [value] for
+  /// convenient doc writing at the highest level.
   LuaObject defGlobal(LuaObject value) {
     final luaObject = globalEnv.writeFieldFrom(value);
-    return global.defVar(value.id, luaObject)..doc = value.doc;
+    final v = global.defVar(value.id, luaObject);
+    v.doc = value.doc;
+    return v;
   }
 
   /// Searches for a variable with the identifier [id]
