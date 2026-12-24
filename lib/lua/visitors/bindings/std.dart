@@ -582,7 +582,7 @@ mixin Std on BaseRuntime {
         ],
       ),
     )
-    .staticType(StaticType.namespace('table'))
+    .setStaticType(StaticType.namespace('table'))
     .doc = LuaDoc(
       category: catModules,
       html: '''
@@ -1138,7 +1138,7 @@ mixin Std on BaseRuntime {
               returns a uniform pseudo-random integer in the range <code>[m, n]</code>.''',
         ),
       ])
-      .staticType(StaticType.namespace('math'))
+      .setStaticType(StaticType.namespace('math'))
       ..doc = LuaDoc(
         category: catModules,
         html: '''
@@ -1148,7 +1148,7 @@ mixin Std on BaseRuntime {
 
     defMath.writeFieldFrom(
       LuaObject.variable('huge', double.maxFinite.toInt())
-        .staticType(StaticType.integer)
+        .setStaticType(StaticType.integer)
         ..doc = LuaDoc(
           html:
               'The value <code>HUGE_VAL</code>, a value larger than or equal to any other numerical value.',
@@ -1157,7 +1157,7 @@ mixin Std on BaseRuntime {
 
     defMath.writeFieldFrom(
       LuaObject.variable('pi', math.pi)
-        .staticType(StaticType.number)
+        .setStaticType(StaticType.number)
         ..doc = LuaDoc(html: 'The value of π.'),
     );
 

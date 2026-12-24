@@ -376,7 +376,7 @@ class LuaObject {
 
   /// A programmer may assign this lua object an expected type
   /// which the semantic pass must test. If no type is provided
-  /// via [staticType] then it's [StaticType.any] which is the default
+  /// via [setStaticType] then it's [StaticType.any] which is the default
   /// Lua behavior.
   StaticType? _expectedType;
 
@@ -545,9 +545,24 @@ class LuaObject {
     };
   }
 
+  LuaObject setDoc({
+    String? category,
+    String? html,
+    String Function(Object value)? keyValueHtml,
+    bool Function(Object value)? exclude,
+  }) {
+    doc = LuaDoc(
+      category: category,
+      html: html,
+      keyValueHtml: keyValueHtml,
+      exclude: exclude,
+    );
+    return this;
+  }
+
   /// Assign to this object static type information.
   /// This information will be used in semantic passes, if included.
-  LuaObject staticType(StaticType t) {
+  LuaObject setStaticType(StaticType t) {
     _expectedType = t;
     return this;
   }
