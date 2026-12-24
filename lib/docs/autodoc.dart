@@ -273,7 +273,14 @@ class LuaAutoDoc {
   /// document.
   ///
   /// The file will be generated at "[outDir]/index.html".
-  void generateDocs(BaseRuntime runtime, {required String outDir}) {
+  ///
+  /// Additional sidebar entries [prefix[]] can be prepended
+  /// before the generated "API Reference" sections.
+  ///
+  void generateDocs(BaseRuntime runtime, {
+    required String outDir,
+    SidebarContent? prefix,
+  }) {
     /// Sorts content alphabetically.
     final sortedIndex =
         [...runtime.global.vars.entries
@@ -285,7 +292,8 @@ class LuaAutoDoc {
             .where((e) => e.value.doc?.category != null)
         ]..sort((a, b) => a.key.compareTo(b.key));
 
-    final SidebarContent sidebar = {};
+    final SidebarContent sidebar = prefix ?? {};
+
     final SidebarDetails api = sidebar.putIfAbsent('API Reference', () => {});
     String body = '';
 
@@ -474,7 +482,7 @@ class LuaAutoDoc {
         if(a == null) {
           typeInfo = t.html(typeTips);
         } else {
-          typeInfo = '<a href="$a">${t.html(typeTips)}</a>';
+          typeInfo = '<a href="#$a">${t.html(typeTips)}</a>';
         }
       }
 

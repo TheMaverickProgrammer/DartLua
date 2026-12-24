@@ -66,6 +66,7 @@ final class StaticType {
   bool operator ==(Object other) {
     if(other is! StaticType || other.id != id) return false;
     if(other.meta != meta) return false;
+    if(other.keyword != keyword) return false;
 
     final int len = args.length;
     if(other.args.length != len) return false;
@@ -78,7 +79,7 @@ final class StaticType {
   }
 
   @override
-  int get hashCode => Object.hash(id, meta, Object.hashAll(args));
+  int get hashCode => Object.hash(id, meta, keyword, Object.hashAll(args));
 
   @override
   String toString() {
@@ -568,7 +569,7 @@ class LuaObject {
   }
 
   /// Returns the static type information assigned to this object.
-  StaticType get staticTypeInfo => 
+  StaticType get staticTypeInfo =>
     deref()._expectedType ?? (isTable? StaticType.table : StaticType.any);
 
   /// Returns the arity of this object.

@@ -4,11 +4,13 @@
 extension StringIndent on String {
   String trimIndent() {
     final lines = split('\n');
-
-    final minIndent = lines
+    final ls = lines
         .where((line) => line.trim().isNotEmpty)
-        .map((line) => line.length - line.trimLeft().length)
-        .reduce((a, b) => a < b ? a : b);
+        .map((line) => line.length - line.trimLeft().length);
+
+    if(ls.isEmpty) return this;
+
+    final minIndent = ls.reduce((a, b) => a < b ? a : b);
 
     return lines
       .map(
