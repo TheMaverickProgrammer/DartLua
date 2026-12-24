@@ -894,8 +894,9 @@ class LuaObject {
 
   /// Given a [LuaObject], adopt it as a field with the name
   /// given by [LuaObject.id].
-  LuaObject writeFieldFrom(LuaObject value) =>
-      writeField(value.id, value) as LuaObject;
+  void writeFieldFrom(LuaObject value) {
+      writeField(value.id, value);
+  }
 
   /// A convenience utility to write all fields from some input [map].
   /// This assumes you may need the name of the field to be different
@@ -912,12 +913,11 @@ class LuaObject {
 
   /// Given a list of [LuaObject], adopt them as fields with
   /// their name given by [LuaObject.id].
-  LuaObject writeFieldsFrom(List<LuaObject> luaObjects) {
+  void writeFieldsFrom(List<LuaObject> luaObjects) {
     final ref = deref();
     for (final o in luaObjects) {
       ref.writeField(o.id, o);
     }
-    return this;
   }
 
   /// Unpacks a lua object if it holds a reference to another

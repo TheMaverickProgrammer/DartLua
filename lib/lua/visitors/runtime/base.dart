@@ -287,8 +287,8 @@ abstract class BaseRuntime extends Visitor<Object?> {
   /// Retains any LuaDoc objects attached to [value] for
   /// convenient doc writing at the highest level.
   LuaObject defGlobal(LuaObject value) {
-    final luaObject = globalEnv.writeFieldFrom(value);
-    final v = global.defVar(value.id, luaObject);
+    globalEnv.writeFieldFrom(value);
+    final v = global.defVar(value.id, globalEnv.readField(value.id) as LuaObject);
     v.doc = value.doc;
     return v;
   }
