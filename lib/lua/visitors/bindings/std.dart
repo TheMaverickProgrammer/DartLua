@@ -358,7 +358,7 @@ mixin Std on BaseRuntime {
 
   void initStdIPairs() {
     ipairs() {
-      final t = findVar('table');
+      final t = findVar('t');
 
       if (!(t?.isTable ?? false)) {
         final type = t?.typeinfo;
@@ -393,7 +393,7 @@ mixin Std on BaseRuntime {
 
   void initStdPairs() {
     pairs() {
-      final t = findVar('table');
+      final t = findVar('t');
 
       if (!(t?.isTable ?? false)) {
         final type = t?.typeinfo;
@@ -441,7 +441,7 @@ mixin Std on BaseRuntime {
 
   void initStdNext() {
     next() {
-      final t = findVar('table');
+      final t = findVar('t');
 
       if (!(t?.isTable ?? false)) {
         final type = t?.typeinfo;
@@ -481,7 +481,7 @@ mixin Std on BaseRuntime {
 
     final defNext =
       LuaFuncBuilder.create('next')
-      .arg('table', StaticType.table)
+      .arg('t', StaticType.table)
       .option('key', typeNonNullAny)
       .returns(typeKVPair)
       .exec(call: next);

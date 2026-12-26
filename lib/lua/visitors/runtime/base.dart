@@ -1004,17 +1004,7 @@ abstract class BaseRuntime extends Visitor<Object?> {
     pushScope();
 
     try {
-      Object? control = forLoopStmt.control.accept(this);
-
-      evalVar(Object? v) {
-        if (v is LuaObject && v.valueAsInt() is int) {
-          final String id = v.id;
-          return (id, v.valueAsInt()!);
-        } else {
-          final String lineInfo = this.lineInfo(forLoopStmt.token);
-          throw '$lineInfo For-loop control did not evaluate to a variable!';
-        }
-      }
+      final String controlId = forLoopStmt.control.lhs.token.lexeme;
 
       evalNum(LuaObject? n, String label) {
         if (n == null) {
@@ -1027,10 +1017,7 @@ abstract class BaseRuntime extends Visitor<Object?> {
         throw '$lineInfo For-loop $label did not evaluate to a number!';
       }
 
-      final String controlId;
-      num ncontrol;
-      (controlId, ncontrol) = evalVar(control);
-
+      num ncontrol = evalNum(forLoopStmt.control.rhs.accept(this)?.unpack(), 'control')!;
       final num end = evalNum(forLoopStmt.endExpr.accept(this)?.unpack(), 'end')!;
       final num step = evalNum(forLoopStmt.stepExpr.accept(this)?.unpack(), 'step')!;
 
