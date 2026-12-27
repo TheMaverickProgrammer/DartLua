@@ -114,10 +114,12 @@ final class StaticType {
   StaticType.toData(StaticType from): this(from.id, from.args, from.meta, 'data');
   StaticType.toNamespace(StaticType from): this(from.id, from.args, from.meta, 'namespace');
 
+  /// The return type [ret] is encoded as the first element of the [args] list.
   StaticType.function(
+    String name,
     [List<StaticType> args = const [], StaticType ret = StaticType.any]):
     this(
-      '(${args.join(', ')}) → $ret',
+      name,
       [ret, ...args],
       StaticTypeMeta.func
   );

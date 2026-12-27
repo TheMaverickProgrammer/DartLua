@@ -1244,7 +1244,7 @@ abstract class BaseRuntime extends Visitor<Object?> {
 
       // The earlier parser stage would catch if this wasn't true.
       final bool isVariadic =
-          func.args.lastOrNull?.id.type == TokenType.kSpread;
+          func.args.lastOrNull?.token.type == TokenType.kSpread;
 
       if (!isVariadic && argsInLen != defInLen) {
         // There are a few functions that have "overloads".
@@ -1284,7 +1284,7 @@ abstract class BaseRuntime extends Visitor<Object?> {
           String lexeme = 'arg$i';
           if (i < func.args.length) {
             final arg = func.args.elementAt(i);
-            if (arg.id.type == TokenType.kSpread) {
+            if (arg.token.type == TokenType.kSpread) {
               buildVarArgTable = true;
             } else {
               lexeme = arg.lexeme;

@@ -52,7 +52,7 @@ class Pretty extends Visitor<String> {
 
   @override
   String visitDeclArg(DeclArg declArg) {
-    final arg = declArg.id.lexeme;
+    final arg = declArg.token.lexeme;
     return arg;
   }
 
@@ -84,7 +84,7 @@ class Pretty extends Visitor<String> {
       final String s => s,
     };
 
-    final args = expr.args.map((e) => e.id.lexeme).join(',');
+    final args = expr.args.map((e) => e.token.lexeme).join(',');
     final body = expr.body.map((e) => e.accept(this)).join('\n');
 
     return 'function $id($args)\n$body\nend';

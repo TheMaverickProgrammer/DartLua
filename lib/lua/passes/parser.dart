@@ -468,9 +468,9 @@ class Parser {
 
     if (args.isNotEmpty) {
       final int count = args
-          .where((e) => e.id.type == TokenType.kSpread)
+          .where((e) => e.token.type == TokenType.kSpread)
           .length;
-      if (count > 1 || (count == 1 && args.last.id.type != TokenType.kSpread)) {
+      if (count > 1 || (count == 1 && args.last.token.type != TokenType.kSpread)) {
         throw 'Varargs can only appear once at the end of an argument list.';
       }
     }

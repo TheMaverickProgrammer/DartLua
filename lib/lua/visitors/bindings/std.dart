@@ -1168,7 +1168,7 @@ mixin Std on BaseRuntime {
     coroutineImpls = impl;
     final defCoroutine = LuaObject.tableFrom('coroutine', [
       LuaFuncBuilder.create('create')
-          .arg('fn', StaticType.function())
+          .arg('fn', StaticType.function('fn'))
           .returns(StaticType.thread)
           .exec(
             call: () {
@@ -1288,7 +1288,7 @@ mixin Std on BaseRuntime {
 
     defGlobal(
       LuaFuncBuilder.create('pcall')
-      .arg('fn', StaticType.function([], StaticType.any))
+      .arg('fn', StaticType.function('fn', [], StaticType.any))
       .returns(typePCallResults)
       .exec(call: pcall),
     ).doc = LuaDoc(
@@ -1304,7 +1304,7 @@ mixin Std on BaseRuntime {
     defGlobal(
       LuaFuncBuilder
       .create('xpcall')
-      .arg('fn', StaticType.function([], StaticType.any))
+      .arg('fn', StaticType.function('fn', [], StaticType.any))
       .returns(typePCallResults)
       .exec(call: pcall),
     ).doc = LuaDoc(

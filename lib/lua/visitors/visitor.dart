@@ -35,15 +35,13 @@ class DeclArg extends Stmt {
   /// Undefined behavior will follow if this rule is not.
   final bool isOptional;
 
-  Token get id => super.token;
-
   final StaticType _staticTypeInfo;
 
   DeclArg(super.token, {this.isOptional = false, StaticType? staticTypeInfo})
   : _staticTypeInfo = staticTypeInfo ?? StaticType.any;
 
-  /// Shorthand for [id.lexeme].
-  String get lexeme => id.lexeme;
+  /// Shorthand for [token.lexeme].
+  String get lexeme => token.lexeme;
 
   String get fqn => switch(staticTypeInfo.meta) {
     StaticTypeMeta.varargs => staticTypeInfo.fqn,

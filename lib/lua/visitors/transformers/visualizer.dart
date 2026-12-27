@@ -287,7 +287,7 @@ class Visualizer extends Visitor<GzBaseNode> {
 
   @override
   GzBaseNode visitDeclArg(DeclArg declArg) {
-    final arg = declArg.id.lexeme;
+    final arg = declArg.token.lexeme;
     return node(arg, color: skyBlue, shape: 'box');
   }
 
@@ -325,7 +325,7 @@ class Visualizer extends Visitor<GzBaseNode> {
     };
 
     final args = expr.args
-        .map((e) => node(e.id.lexeme, color: 'lightgrey', shape: 'box'))
+        .map((e) => node(e.token.lexeme, color: 'lightgrey', shape: 'box'))
         .toList();
     final body = expr.body.map((e) => e.accept(this)).toList();
 
