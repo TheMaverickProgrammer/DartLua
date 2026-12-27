@@ -59,7 +59,7 @@ String _visit(LuaObject obj, Map<StaticType, bool> visited) {
     StaticType.nil,
   ];
 
-  if(known.contains(type)) return '---@alias ${obj.id} $type';
+  if(known.contains(type)) return '---@alias ${obj.id} ${_catType(type)}';
 
   return switch(type.keyword) {
     'class' || 'namespace' => _class(type, visited, obj),
@@ -97,7 +97,7 @@ String _class(StaticType type, Map<StaticType, bool> visited, LuaObject obj) {
     .where((e) => e.isNotEmpty)
     .join('\n');
 
-  return '$code${methods.isEmpty? '' : '$methods\n'}${newTypes.isEmpty? '' : '$newTypes\n'}';
+  return '$code${methods.isEmpty? '' : '$methods\n'}${newTypes.isEmpty? '' : newTypes}';
 }
 
 String _enum(StaticType type,  Map<StaticType, bool> visited, LuaObject obj) {
@@ -132,7 +132,7 @@ String _enum(StaticType type,  Map<StaticType, bool> visited, LuaObject obj) {
 
   final String methods = toFuncs.map((e) => _method(obj.id, e)).join('\n');
 
-  return '$code${methods.isEmpty? '' : '$methods\n'}';
+  return '$code${methods.isEmpty? '' : methods}';
 }
 
 String _type(StaticType type,  Map<StaticType, bool> visited, LuaObject obj) {

@@ -50,6 +50,7 @@ enum StaticTypeMeta {
 final class StaticType {
   final String id;
   final List<StaticType> args;
+  final List<StaticType> xtends;
   final StaticTypeMeta meta;
   final String keyword;
 
@@ -57,6 +58,7 @@ final class StaticType {
     this.id,
     [
       this.args = const [],
+      this.xtends = const [],
       this.meta = StaticTypeMeta.none,
       this.keyword = 'type'
     ]
@@ -95,6 +97,9 @@ final class StaticType {
 
   String get fqn => toString();
 
+  bool get isSubtype => xtends.isNotEmpty;
+  bool get isNotSubtype => !isSubtype;
+
   static const StaticType thread = StaticType('thread');
   static const StaticType table = StaticType('table');
   static const StaticType any = StaticType('any');
@@ -105,31 +110,28 @@ final class StaticType {
   static const StaticType number = StaticType('number');
   static const StaticType boolean = StaticType('bool');
 
-  const StaticType.enums(String name): this(name, const [], StaticTypeMeta.none, 'enum');
-  const StaticType.klass(String name): this(name, const [], StaticTypeMeta.none, 'class');
-  const StaticType.namespace(String name): this(name, const [], StaticTypeMeta.none, 'namespace');
+  const StaticType.enums(String name): this(name, const [], const [], StaticTypeMeta.none, 'enum');
+  const StaticType.klass(String name, [List<StaticType> xtends = const []]): this(name, const [], xtends, StaticTypeMeta.none, 'class');
+  const StaticType.namespace(String name): this(name, const [], const [], StaticTypeMeta.none, 'namespace');
 
-  StaticType.toClass(StaticType from): this(from.id, from.args, from.meta, 'class');
-  StaticType.toStruct(StaticType from): this(from.id, from.args, from.meta, 'struct');
-  StaticType.toData(StaticType from): this(from.id, from.args, from.meta, 'data');
-  StaticType.toNamespace(StaticType from): this(from.id, from.args, from.meta, 'namespace');
+  StaticType.toClass(StaticType from, [List<StaticType> xtends = const []]): this(from.id, from.args, xtends, from.meta, 'class');
+  StaticType.toStruct(StaticType from): this(from.id, from.args, [], from.meta, 'struct');
+  StaticType.toData(StaticType from): this(from.id, from.args, [], from.meta, 'data');
+  StaticType.toNamespace(StaticType from): this(from.id, from.args, [], from.meta, 'namespace');
 
   /// The return type [ret] is encoded as the first element of the [args] list.
   StaticType.function(
     String name,
     [List<StaticType> args = const [], StaticType ret = StaticType.any]):
-    this(
-      name,
-      [ret, ...args],
-      StaticTypeMeta.func
+    this(name, [ret, ...args], [], StaticTypeMeta.func
   );
-  StaticType.varargs([StaticType? t]): this('...${t ?? ''}', [?t] , StaticTypeMeta.varargs);
+  StaticType.varargs([StaticType? t]): this('...${t ?? ''}', [?t], [], StaticTypeMeta.varargs);
   /// Note: List encodes its size as an extra type.
-  StaticType.list(StaticType t, [int? sz]): this('[${sz ?? ''}]$t', [t, StaticType(sz?.toString() ?? '')], StaticTypeMeta.list);
-  StaticType.and(StaticType a, StaticType b): this('$a & $b', [a, b], StaticTypeMeta.and);
-  StaticType.or(StaticType a, StaticType b): this('$a | $b', [a, b], StaticTypeMeta.or);
-  StaticType.not(StaticType a): this('¬$a', [a], StaticTypeMeta.not);
-  StaticType.tuple(List<StaticType> ts) : this('(${ts.join(', ')})', ts, StaticTypeMeta.tuple);
+  StaticType.list(StaticType t, [int? sz]): this('[${sz ?? ''}]$t', [t, StaticType(sz?.toString() ?? '')], [], StaticTypeMeta.list);
+  StaticType.and(StaticType a, StaticType b): this('$a & $b', [a, b], [], StaticTypeMeta.and);
+  StaticType.or(StaticType a, StaticType b): this('$a | $b', [a, b], [], StaticTypeMeta.or);
+  StaticType.not(StaticType a): this('¬$a', [a], [], StaticTypeMeta.not);
+  StaticType.tuple(List<StaticType> ts) : this('(${ts.join(', ')})', ts, [], StaticTypeMeta.tuple);
 
   /// Visit static types and transform them to renderable html.
   String html(StaticTypeTips? tips) {
