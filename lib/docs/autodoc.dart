@@ -344,6 +344,8 @@ class LuaAutoDoc {
     return _anchorPath.join('.');
   }
 
+  String link(StaticType type) => '<a href="#${type.id}">${type.id}</a>';
+
   /// If the object's storage is a primitive value, then
   /// it tries to visit [LuaDoc.keyValueHtml]. If it is not excluded
   /// via [LuaDoc.exclude], then it will render out to html.
@@ -393,13 +395,23 @@ class LuaAutoDoc {
         false => 'table$attr',
         true => luaObj.staticTypeInfo.keyword,
       };
+
+      final String xtends = switch(showTypes) {
+        false => '',
+        true => switch(luaObj.staticTypeInfo.isSubtype) {
+          false => '',
+          true => ' <i>extends</i> ${luaObj.staticTypeInfo.xtends.map(link).join(',')}',
+        }
+      };
+
+      // TODO: if not using types, we should show attribute info
       // final String tableTypeInfo = 'table$attr';
 
       header += '<a id="$anchor"></a>';
       header +=
           '''
           <h3 class="lua-table">
-          <a href="#$anchor">$title</a> $tableTypeInfo
+          <a href="#$anchor"class="lua-name">$title</a> $tableTypeInfo$xtends
           </h3>
           ''';
 

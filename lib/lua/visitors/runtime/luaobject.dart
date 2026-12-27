@@ -111,7 +111,7 @@ final class StaticType {
   static const StaticType boolean = StaticType('bool');
 
   const StaticType.enums(String name): this(name, const [], const [], StaticTypeMeta.none, 'enum');
-  const StaticType.klass(String name, [List<StaticType> xtends = const []]): this(name, const [], xtends, StaticTypeMeta.none, 'class');
+  const StaticType.klass(String name, {List<StaticType> xtends = const []}): this(name, const [], xtends, StaticTypeMeta.none, 'class');
   const StaticType.namespace(String name): this(name, const [], const [], StaticTypeMeta.none, 'namespace');
 
   StaticType.toClass(StaticType from, [List<StaticType> xtends = const []]): this(from.id, from.args, xtends, from.meta, 'class');
