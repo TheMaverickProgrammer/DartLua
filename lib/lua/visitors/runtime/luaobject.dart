@@ -1138,7 +1138,29 @@ extension Native2Lua on Object {
 
 /// Utility to help get the best value in [key] to use
 /// directly as a [LuaObject.field] key.
-  Object _keyFrom(Object key) => switch(key) {
-        final LuaObject lo => lo.isTable? lo : lo.value,
-        final Object o => o
-      } ?? LuaObject.nil(key.toString());
+Object _keyFrom(Object key) => switch(key) {
+      final LuaObject lo => lo.isTable? lo : lo.value,
+      final Object o => o
+    } ?? LuaObject.nil(key.toString());
+
+extension ListToLuaEnum<T> on List<T> {
+  /// One can use this on a list of enum values
+  /// or any other type and immediately construct a lua object
+  /// which behaves like an enum namespaced by [id].
+  ///
+  /// Map each index in the list to the runtime value with [indexToValue].
+  /// Map each dart value in the list to a lua field [valueToName].
+  /// The new object, including its values, is assigned [type]. If none is provided,
+  /// the default is [StaticType.any].
+  LuaObject toLuaEnum(String id,
+  {
+    required Object Function(int) indexToValue,
+    required String Function(T) valueToName,
+    StaticType? type
+  }) => LuaObject.table(id, {
+      for (int i = 0; i < length; i++)
+        valueToName(this[i]): LuaObject.variable(valueToName(this[i]), indexToValue(i))
+              ..setStaticType(type ?? StaticType.any)
+      }
+  ).setStaticType(type ?? StaticType.any);
+}

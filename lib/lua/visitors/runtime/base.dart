@@ -5,11 +5,17 @@ import 'package:puredartlua/lua/visitors/runtime/scope.dart';
 import 'package:puredartlua/lua/visitors/runtime/semantics.dart';
 import 'package:puredartlua/lua/visitors/visitor.dart';
 
+/// Converts a type T or null if it is not a subtype of T.
 extension ObjectAsTypeOrNull on Object {
   T? as<T>() => switch (this) {
     final T t => t,
     _ => null,
   };
+}
+
+/// Check if some integer is within the range \[0, List.length\].
+extension ListIsInRange on List {
+  bool inRange(int index) => index >= 0 && index < length;
 }
 
 /// The function type to respond to the scope being
